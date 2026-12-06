@@ -9,6 +9,7 @@ import {
   confirmationBlockers,
 } from '../src/services/booking.service';
 import { AppError } from '../src/lib/errors';
+import { getAdminNotifyRecipients, OWNER_NOTIFY_EMAIL } from '../src/services/notification.service';
 
 describe('services/booking.service – State Machine & Rules', () => {
   it('enforces valid state transitions and rejects terminal/illegal transitions', async () => {
@@ -101,5 +102,18 @@ describe('services/booking.service – State Machine & Rules', () => {
     };
     const readyBlockers = await confirmationBlockers(txReady, { id: 'b-1', status: 'REQUIREMENTS_REVIEW' } as any);
     assert.deepEqual(readyBlockers, []);
+  });
+
+  it('getAdminNotifyRecipients always guarantees custoworks1@gmail.com receives booking alerts', () => {
+    assert.deepEqual(getAdminNotifyRecipients(''), [OWNER_NOTIFY_EMAIL]);
+    assert.deepEqual(getAdminNotifyRecipients('custoworks1@gmail.com'), ['custoworks1@gmail.com']);
+    assert.deepEqual(getAdminNotifyRecipients('staff@example.com, custoworks1@gmail.com'), [
+      'staff@example.com',
+      'custoworks1@gmail.com',
+    ]);
+    assert.deepEqual(getAdminNotifyRecipients('dispatcher@example.com'), [
+      'custoworks1@gmail.com',
+      'dispatcher@example.com',
+    ]);
   });
 });

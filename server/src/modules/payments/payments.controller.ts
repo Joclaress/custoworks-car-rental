@@ -4,8 +4,7 @@ import { AppError } from '../../lib/errors';
 import { parse } from '../../middleware/error';
 import { paginate } from '../../lib/utils';
 import { audit } from '../../services/audit.service';
-import { notifyAdmin, notifyBooking } from '../../services/notification.service';
-import { env } from '../../config/env';
+import { notifyAdminBookingAlert, notifyBooking } from '../../services/notification.service';
 import { streamPaymentReceipt } from '../../services/pdf.service';
 import { saveFile } from '../../services/storage.service';
 import { approvePayment, recordPayment, rejectPayment, submitReservationPayment } from '../../services/payment.service';
@@ -86,11 +85,16 @@ export async function submitPaymentProof(req: Request, res: Response) {
   const actorId = req.user?.id || payment.submittedById;
   if (!duplicate) {
     await audit({ actorId, action: 'payment.submitted', entityType: 'payment', entityId: payment.id, req });
-    await notifyBooking('PAYMENT_RECEIVED', bookingId);
-    await notifyAdmin(
-      `New Payment Proof Uploaded for Booking ${bookingId}`,
-      `Customer uploaded payment proof (Ref #${data.referenceNumber || 'N/A'}, Amount: ₱${Number(payment.amount).toLocaleString()}). Please review and approve in Admin Dashboard: ${env.CLIENT_URL}/admin`
-    );
+    const methodRecord = payment.paymentMethodId
+      ? await prisma.paymentMethod.findUnique({ where: { id: payment.paymentMethodId }, select: { name: true } })
+      : null;
+
+    notifyBooking('PAYMENT_RECEIVED', bookingId).catch((e) => console.warn('Customer payment email failed:', e));
+    notifyAdminBookingAlert(bookingId, 'Booking Payment Receipt Uploaded', {
+      methodName: methodRecord?.name || 'GCash / Bank Transfer',
+      referenceNumber: data.referenceNumber || payment.referenceNumber || 'N/A',
+      amount: Number(payment.amount),
+    }).catch((e) => console.warn('Admin payment alert email failed:', e));
   }
 
   res.status(201).json({ payment, duplicate });

@@ -116,9 +116,10 @@ export async function submitBooking(req: Request, res: Response) {
 
   const actorId = req.user?.id ?? booking.customerId;
   await audit({ actorId, action: 'booking.submitted', entityType: 'booking', entityId: booking.id, req });
-  await notifyBooking('BOOKING_SUBMITTED', booking.id);
-  await notifyAdminBookingAlert(booking.id, 'New Client Booking Submitted');
-  await notifyAdmin(`New Booking Submitted: ${booking.reference}`, `Customer ${booking.customerName} submitted booking ${booking.reference}.`);
+  notifyBooking('BOOKING_SUBMITTED', booking.id).catch((e) => console.warn('Customer booking email failed:', e));
+  notifyAdminBookingAlert(booking.id, 'New Client Booking Submitted').catch((e) =>
+    console.warn('Admin booking alert email failed:', e),
+  );
 
   res.json({ booking });
 }

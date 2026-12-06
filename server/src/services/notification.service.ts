@@ -9,9 +9,24 @@ import { getSettings } from './settings.service';
 // ---------------------------------------------------------------------------
 let transporter: Transporter | null = null;
 
+export const OWNER_NOTIFY_EMAIL = 'custoworks1@gmail.com';
+
+/** Always guarantees custoworks1@gmail.com receives admin alerts, plus any extra ADMIN_NOTIFY_EMAIL addresses. */
+export function getAdminNotifyRecipients(configured = env.ADMIN_NOTIFY_EMAIL): string[] {
+  const list = String(configured || '')
+    .split(',')
+    .map((e) => e.trim())
+    .filter(Boolean);
+
+  if (!list.some((e) => e.toLowerCase() === OWNER_NOTIFY_EMAIL)) {
+    list.unshift(OWNER_NOTIFY_EMAIL);
+  }
+  return Array.from(new Set(list));
+}
+
 function createSmtpTransport(port: number, secure: boolean): Transporter {
   const host = env.SMTP_HOST || 'smtp.hostinger.com';
-  const user = env.SMTP_USER || 'info@custowrokscarrental.online';
+  const user = env.SMTP_USER || 'info@custoworkscarrental.online';
   const pass = env.SMTP_PASS || 'Hamagka023@@';
 
   return nodemailer.createTransport({
@@ -31,7 +46,7 @@ function createSmtpTransport(port: number, secure: boolean): Transporter {
 function getTransport(): Transporter {
   if (transporter) return transporter;
 
-  const user = env.SMTP_USER || 'info@custowrokscarrental.online';
+  const user = env.SMTP_USER || 'info@custoworkscarrental.online';
   const pass = env.SMTP_PASS || 'Hamagka023@@';
 
   if (user && pass) {
@@ -49,15 +64,19 @@ function getTransport(): Transporter {
 }
 
 async function sendViaResend(
-  to: string,
+  to: string | string[],
   subject: string,
   html: string,
   text: string,
   attachments?: Array<{ filename: string; content?: any; path?: string; contentType?: string }>,
-  cc?: string | string[]
+  cc?: string | string[],
+  replyTo?: string
 ) {
   const apiKey = env.RESEND_API_KEY || process.env.RESEND_API_KEY;
   if (!apiKey) return null;
+
+  const toArray = (Array.isArray(to) ? to : [to]).map((addr) => String(addr).trim()).filter(Boolean);
+  if (toArray.length === 0) return null;
 
   const resendAttachments = attachments?.map((a) => {
     let contentBase64 = '';
@@ -73,8 +92,8 @@ async function sendViaResend(
   });
 
   let fromSender = process.env.RESEND_FROM || env.MAIL_FROM;
-  // If sending to registered owner test email, allow onboarding@resend.dev sandbox
-  if (to.toLowerCase().includes('jerichooclares009@gmail.com') && !process.env.RESEND_FROM) {
+  // If sending only to registered owner test email without a verified domain sender, allow sandbox sender
+  if (toArray.every((addr) => addr.toLowerCase().includes('jerichooclares009@gmail.com')) && !process.env.RESEND_FROM) {
     fromSender = 'Custoworks Car Rental <onboarding@resend.dev>';
   } else if (!fromSender || fromSender.includes('custowrokscarrental.online')) {
     fromSender = 'Custoworks Car Rental <info@custoworkscarrental.online>';
@@ -92,8 +111,9 @@ async function sendViaResend(
     },
     body: JSON.stringify({
       from: fromSender,
-      to: [to],
+      to: toArray,
       cc: ccArray && ccArray.length > 0 ? ccArray : undefined,
+      reply_to: replyTo || undefined,
       subject,
       html,
       text,
@@ -107,22 +127,26 @@ async function sendViaResend(
   }
 
   const data: any = await res.json();
-  console.log(`📧 [resend:sent] to=${to} cc=${ccArray?.join(',') || 'none'} subject="${subject}" messageId=${data.id}`);
+  console.log(`📧 [resend:sent] to=${toArray.join(',')} cc=${ccArray?.join(',') || 'none'} subject="${subject}" messageId=${data.id}`);
   return { messageId: data.id };
 }
 
 export async function sendEmail(
-  to: string,
+  to: string | string[],
   subject: string,
   html: string,
   text: string,
   attachments?: Array<{ filename: string; content?: any; path?: string; contentType?: string }>,
-  cc?: string | string[]
+  cc?: string | string[],
+  replyTo?: string
 ) {
+  const toList = (Array.isArray(to) ? to : [to]).map((addr) => String(addr).trim()).filter(Boolean);
+  const toHeader = toList.join(', ');
+
   // 1. Try Resend HTTP API first if configured (100% immune to cloud SMTP port blocking)
   if (env.RESEND_API_KEY || process.env.RESEND_API_KEY) {
     try {
-      const resendResult = await sendViaResend(to, subject, html, text, attachments, cc);
+      const resendResult = await sendViaResend(toList, subject, html, text, attachments, cc, replyTo);
       if (resendResult) return resendResult;
     } catch (resendErr: any) {
       console.warn(`[email] Resend API failed (${resendErr?.message}), trying SMTP...`);
@@ -133,8 +157,17 @@ export async function sendEmail(
   const primaryPort = env.SMTP_PORT || 465;
   try {
     const transport = getTransport();
-    const info = await transport.sendMail({ from: env.MAIL_FROM, to, cc, subject, html, text, attachments });
-    console.log(`📧 [mail:sent] to=${to} cc=${cc || 'none'} subject="${subject}" messageId=${info.messageId} (attachments: ${attachments?.length || 0})`);
+    const info = await transport.sendMail({
+      from: env.MAIL_FROM,
+      to: toHeader,
+      cc,
+      replyTo,
+      subject,
+      html,
+      text,
+      attachments,
+    });
+    console.log(`📧 [mail:sent] to=${toHeader} cc=${cc || 'none'} subject="${subject}" messageId=${info.messageId} (attachments: ${attachments?.length || 0})`);
     return info;
   } catch (primaryErr: any) {
     const primaryMsg = primaryErr?.message || String(primaryErr);
@@ -144,8 +177,17 @@ export async function sendEmail(
     if (primaryPort !== 587) {
       try {
         const port587Transport = createSmtpTransport(587, false);
-        const info = await port587Transport.sendMail({ from: env.MAIL_FROM, to, cc, subject, html, text, attachments });
-        console.log(`📧 [mail:sent:fallback-587] to=${to} subject="${subject}" messageId=${info.messageId}`);
+        const info = await port587Transport.sendMail({
+          from: env.MAIL_FROM,
+          to: toHeader,
+          cc,
+          replyTo,
+          subject,
+          html,
+          text,
+          attachments,
+        });
+        console.log(`📧 [mail:sent:fallback-587] to=${toHeader} subject="${subject}" messageId=${info.messageId}`);
         transporter = port587Transport;
         return info;
       } catch (err587: any) {
@@ -157,8 +199,17 @@ export async function sendEmail(
     if (primaryPort !== 2525) {
       try {
         const fallbackTransport = createSmtpTransport(2525, false);
-        const info = await fallbackTransport.sendMail({ from: env.MAIL_FROM, to, cc, subject, html, text, attachments });
-        console.log(`📧 [mail:sent:fallback-2525] to=${to} subject="${subject}" messageId=${info.messageId}`);
+        const info = await fallbackTransport.sendMail({
+          from: env.MAIL_FROM,
+          to: toHeader,
+          cc,
+          replyTo,
+          subject,
+          html,
+          text,
+          attachments,
+        });
+        console.log(`📧 [mail:sent:fallback-2525] to=${toHeader} subject="${subject}" messageId=${info.messageId}`);
         transporter = fallbackTransport;
         return info;
       } catch (fallbackErr: any) {
@@ -336,8 +387,8 @@ export async function notifyBooking(type: NotificationType, bookingId: string, e
 export async function notifyAdmin(subject: string, body: string) {
   try {
     const settings = await getSettings();
-    const adminEmail = env.ADMIN_NOTIFY_EMAIL || 'custoworks1@gmail.com';
-    await sendEmail(adminEmail, `[Admin Alert] ${subject}`, wrapHtml(subject, body, settings.company), body);
+    const adminEmails = getAdminNotifyRecipients();
+    await sendEmail(adminEmails, `[Admin Alert] ${subject}`, wrapHtml(subject, body, settings.company), body);
 
     const admins = await prisma.user.findMany({ where: { role: { in: ['ADMIN', 'STAFF'] }, isActive: true }, select: { id: true } });
     if (admins.length) {
@@ -358,8 +409,12 @@ export async function notifyAdmin(subject: string, body: string) {
   }
 }
 
-/** Comprehensive, beautifully formatted email alert sent immediately to custoworks1@gmail.com when a client reserves/books. */
-export async function notifyAdminBookingAlert(bookingId: string, alertTitle: string = 'New Client Booking / Reservation') {
+/** Comprehensive, beautifully formatted email alert sent immediately to custoworks1@gmail.com when a client reserves/books or uploads payment proof. */
+export async function notifyAdminBookingAlert(
+  bookingId: string,
+  alertTitle: string = 'New Client Booking / Reservation',
+  paymentInfo?: { methodName?: string; referenceNumber?: string; amount?: number }
+) {
   try {
     const b = await prisma.booking.findUnique({
       where: { id: bookingId },
@@ -373,10 +428,38 @@ export async function notifyAdminBookingAlert(bookingId: string, alertTitle: str
 
     if (!b) return;
 
-    const adminEmail = env.ADMIN_NOTIFY_EMAIL || 'custoworks1@gmail.com';
+    const adminEmails = getAdminNotifyRecipients();
     const sched = `${formatManila(b.pickupAt)} → ${formatManila(b.returnAt)}`;
+    const balanceDue = Math.max(0, Number(b.totalAmount) - Number(b.reservationFee));
 
-    const subject = `🚗 [New Client Reservation] #${b.reference} - ${b.customerName} (${b.vehicle?.name || 'Vehicle'})`;
+    const subject = paymentInfo
+      ? `💳 [Payment Uploaded] #${b.reference} - ${b.customerName} (${b.vehicle?.name || 'Vehicle'})`
+      : `🚗 [New Booking] #${b.reference} - ${b.customerName} (${b.vehicle?.name || 'Vehicle'})`;
+
+    const paymentSectionHtml = paymentInfo
+      ? `
+              <!-- Payment Proof Card -->
+              <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 16px; margin-bottom: 20px;">
+                <h3 style="margin: 0 0 10px; color: #1e3a8a; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;">
+                  💳 Uploaded Payment Receipt (Action Needed)
+                </h3>
+                <table width="100%" cellpadding="4" cellspacing="0" style="font-size: 13px; color: #1e293b;">
+                  <tr>
+                    <td width="38%" style="color: #475569; font-weight: 600;">Payment Channel:</td>
+                    <td style="font-weight: 800;">${paymentInfo.methodName || 'GCash / Bank Transfer'}</td>
+                  </tr>
+                  <tr>
+                    <td style="color: #475569; font-weight: 600;">Reference Number:</td>
+                    <td style="font-weight: 800; font-family: monospace; color: #1d4ed8;">${paymentInfo.referenceNumber || 'N/A'}</td>
+                  </tr>
+                  <tr>
+                    <td style="color: #475569; font-weight: 600;">Amount Submitted:</td>
+                    <td style="font-weight: 900; color: #047857;">₱${Number(paymentInfo.amount ?? b.reservationFee).toLocaleString()}</td>
+                  </tr>
+                </table>
+              </div>`
+      : '';
+
     const html = `
       <!doctype html>
       <html>
@@ -385,7 +468,7 @@ export async function notifyAdminBookingAlert(bookingId: string, alertTitle: str
           <tr>
             <td style="background: linear-gradient(135deg, #0b1f4b 0%, #1e3a8a 100%); padding: 24px; color: #ffffff; text-align: left;">
               <span style="background: #f59e0b; color: #0f172a; font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.05em; display: inline-block; margin-bottom: 8px;">
-                🚨 New Client Booking Alert
+                ${paymentInfo ? '💳 Payment Verification Needed' : '🚨 New Client Booking Alert'}
               </span>
               <h1 style="margin: 0; font-size: 22px; font-weight: 800; color: #ffffff; letter-spacing: -0.02em;">
                 ${alertTitle}
@@ -398,6 +481,7 @@ export async function notifyAdminBookingAlert(bookingId: string, alertTitle: str
 
           <tr>
             <td style="padding: 24px;">
+              ${paymentSectionHtml}
               <!-- Customer Details Card -->
               <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 20px;">
                 <h3 style="margin: 0 0 12px; color: #1e3a8a; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;">
@@ -472,8 +556,12 @@ export async function notifyAdminBookingAlert(bookingId: string, alertTitle: str
                     <td style="text-align: right; font-weight: 900; font-size: 18px; color: #047857;">₱${Number(b.totalAmount).toLocaleString()}</td>
                   </tr>
                   <tr>
-                    <td style="color: #065f46; font-weight: 600; font-size: 12px;">Reservation Fee Due:</td>
+                    <td style="color: #065f46; font-weight: 600; font-size: 12px;">Reservation Fee / Deposit:</td>
                     <td style="text-align: right; font-weight: 800; font-size: 14px; color: #0f172a;">₱${Number(b.reservationFee).toLocaleString()}</td>
+                  </tr>
+                  <tr>
+                    <td style="color: #065f46; font-weight: 600; font-size: 12px;">Balance Due on Release:</td>
+                    <td style="text-align: right; font-weight: 800; font-size: 14px; color: #1e3a8a;">₱${balanceDue.toLocaleString()}</td>
                   </tr>
                 </table>
               </div>
@@ -498,10 +586,31 @@ export async function notifyAdminBookingAlert(bookingId: string, alertTitle: str
       </html>
     `;
 
-    const text = `🚨 NEW CLIENT RESERVATION: #${b.reference}\n\nCustomer: ${b.customerName} (${b.customerPhone}, ${b.customerEmail})\nVehicle: ${b.vehicle?.name}\nRental Type: ${b.rentalType}\nSchedule: ${sched}\nRoute: ${b.deliveryAddress || b.destination?.name}\nTotal: ₱${Number(b.totalAmount).toLocaleString()} (Due: ₱${Number(b.reservationFee).toLocaleString()})\n\nOpen Admin Panel: ${env.CLIENT_URL}/admin`;
+    const paymentText = paymentInfo
+      ? `\nPayment Method: ${paymentInfo.methodName || 'GCash/Bank'}\nPayment Ref #: ${paymentInfo.referenceNumber || 'N/A'}\nAmount Submitted: ₱${Number(paymentInfo.amount ?? b.reservationFee).toLocaleString()}\n`
+      : '';
 
-    await sendEmail(adminEmail, subject, html, text);
-    console.log(`📧 [Admin Alert] Dispatched new booking email to ${adminEmail} for ref=${b.reference}`);
+    const text = `🚨 ${alertTitle.toUpperCase()}: #${b.reference}\n${paymentText}\nCustomer: ${b.customerName} (${b.customerPhone}, ${b.customerEmail})\nVehicle: ${b.vehicle?.name}\nRental Type: ${b.rentalType}\nSchedule: ${sched}\nRoute: ${b.deliveryAddress || b.destination?.name}\nTotal: ₱${Number(b.totalAmount).toLocaleString()} (Reservation: ₱${Number(b.reservationFee).toLocaleString()} | Balance: ₱${balanceDue.toLocaleString()})\n\nOpen Admin Panel: ${env.CLIENT_URL}/admin`;
+
+    await sendEmail(adminEmails, subject, html, text, undefined, undefined, b.customerEmail || undefined);
+    console.log(`📧 [Admin Alert] Dispatched booking email to ${adminEmails.join(',')} for ref=${b.reference}`);
+
+    // Also record in-app notification for active ADMIN/STAFF users
+    const admins = await prisma.user.findMany({ where: { role: { in: ['ADMIN', 'STAFF'] }, isActive: true }, select: { id: true } });
+    if (admins.length) {
+      await prisma.notification.createMany({
+        data: admins.map((a) => ({
+          userId: a.id,
+          bookingId: b.id,
+          channel: 'IN_APP' as const,
+          type: 'ADMIN_ALERT',
+          subject,
+          body: text,
+          status: 'SENT' as const,
+          sentAt: new Date(),
+        })),
+      });
+    }
   } catch (err) {
     console.error('Failed to notify admin of new booking:', err);
   }
@@ -510,7 +619,7 @@ export async function notifyAdminBookingAlert(bookingId: string, alertTitle: str
 /** Comprehensive email alert sent to custoworks1@gmail.com when someone submits a Tie-Up Partner Fleet Application. */
 export async function notifyAdminPartnerApplicationAlert(app: any) {
   try {
-    const adminEmail = env.ADMIN_NOTIFY_EMAIL || 'custoworks1@gmail.com';
+    const adminEmails = getAdminNotifyRecipients();
     const vehicleDesc = `${app.year} ${app.vehicleMake} ${app.vehicleModel} (${app.category || 'Vehicle'})`;
     const subject = `🤝 [New Tie-Up Fleet Partner Application] ${app.fullName} - ${vehicleDesc}`;
 
@@ -606,8 +715,8 @@ export async function notifyAdminPartnerApplicationAlert(app: any) {
 
     const text = `🤝 NEW TIE-UP FLEET PARTNER APPLICATION\n\nApplicant: ${app.fullName}\nPhone: ${app.phone}\nEmail: ${app.email}\nCity: ${app.city}\nVehicle: ${vehicleDesc}\nTransmission: ${app.transmission}\nPlate: ${app.plateNumber || 'N/A'}\nSplit: 80% Partner / 20% Custoworks\n\nOpen Admin Panel: ${env.CLIENT_URL}/admin`;
 
-    await sendEmail(adminEmail, subject, html, text);
-    console.log(`📧 [Admin Alert] Dispatched partner application email to ${adminEmail} for applicant=${app.fullName}`);
+    await sendEmail(adminEmails, subject, html, text, undefined, undefined, app.email || undefined);
+    console.log(`📧 [Admin Alert] Dispatched partner application email to ${adminEmails.join(',')} for applicant=${app.fullName}`);
   } catch (err) {
     console.error('Failed to notify admin of new partner application:', err);
   }
@@ -616,7 +725,7 @@ export async function notifyAdminPartnerApplicationAlert(app: any) {
 /** Email alert sent to custoworks1@gmail.com when a local business submits a Direct Sponsor Banner Application (14-day trial). */
 export async function notifyAdminSponsorApplicationAlert(sponsor: any) {
   try {
-    const adminEmail = env.ADMIN_NOTIFY_EMAIL || 'custoworks1@gmail.com';
+    const adminEmails = getAdminNotifyRecipients();
     const subject = `📢 [New Sponsor Banner Application] ${sponsor.businessName} (14-Day Free Trial)`;
 
     const html = `
@@ -710,8 +819,8 @@ export async function notifyAdminSponsorApplicationAlert(sponsor: any) {
 
     const text = `📢 NEW SPONSOR BANNER APPLICATION (14-Day Free Trial)\n\nBusiness: ${sponsor.businessName}\nSlot: ${sponsor.placementSlot}\nContact Person: ${sponsor.contactPerson}\nPhone: ${sponsor.phone}\nEmail: ${sponsor.email || 'N/A'}\nPerk: ${sponsor.proposedPerk || 'None'}\nLink: ${sponsor.websiteUrl || 'None'}\n\nOpen Admin Panel: ${env.CLIENT_URL}/admin`;
 
-    await sendEmail(adminEmail, subject, html, text);
-    console.log(`📧 [Admin Alert] Dispatched sponsor application email to ${adminEmail} for business=${sponsor.businessName}`);
+    await sendEmail(adminEmails, subject, html, text, undefined, undefined, sponsor.email || undefined);
+    console.log(`📧 [Admin Alert] Dispatched sponsor application email to ${adminEmails.join(',')} for business=${sponsor.businessName}`);
   } catch (err) {
     console.error('Failed to notify admin of new sponsor application:', err);
   }
