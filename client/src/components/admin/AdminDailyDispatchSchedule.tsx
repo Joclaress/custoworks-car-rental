@@ -109,9 +109,9 @@ export const AdminDailyDispatchSchedule: React.FC<AdminDailyDispatchScheduleProp
   const ongoing = data?.ongoing || [];
 
   return (
-    <div className="bg-slate-900/95 rounded-3xl border border-slate-800 shadow-2xl overflow-hidden backdrop-blur-md">
+    <div className="bg-[#0e1525] rounded-2xl border border-slate-800/90 overflow-hidden">
       {/* HEADER & DATE CONTROLS */}
-      <div className="p-5 sm:p-6 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-slate-900 to-blue-950/60">
+      <div className="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-[#0e1525] via-[#0e1525] to-blue-950/35">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center shrink-0 shadow-inner">
             <KeyRound className="w-6 h-6" />

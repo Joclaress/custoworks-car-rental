@@ -397,56 +397,56 @@ export const AdminSponsorsTab: React.FC = () => {
 
       {/* 2. Top Executive Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+        <div className="bg-[#0e1525] border border-slate-800/90 rounded-2xl p-4">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
             Total Sponsors
           </span>
-          <div className="text-2xl font-black text-white">{summary?.totalSponsors ?? sponsors.length}</div>
-          <span className="text-[10px] text-slate-500 mt-1 block">Registered in system</span>
+          <div className="text-2xl font-extrabold text-white tabular-nums">{summary?.totalSponsors ?? sponsors.length}</div>
+          <span className="text-[11px] text-slate-500 mt-1 block">Registered in system</span>
         </div>
 
-        <div className="bg-slate-900/80 border border-blue-500/30 rounded-2xl p-4">
+        <div className="bg-[#0e1525] border border-blue-500/25 rounded-2xl p-4">
           <span className="text-[11px] font-bold text-blue-400 uppercase tracking-wider block mb-1">
-            🎁 Active Trials
+            Active Trials
           </span>
-          <div className="text-2xl font-black text-blue-300">{summary?.activeTrials ?? 0}</div>
-          <span className="text-[10px] text-blue-400/70 mt-1 block">In 14-day free trial</span>
+          <div className="text-2xl font-extrabold text-blue-300 tabular-nums">{summary?.activeTrials ?? 0}</div>
+          <span className="text-[11px] text-blue-400/70 mt-1 block">In 14-day free trial</span>
         </div>
 
-        <div className="bg-slate-900/80 border border-amber-500/40 rounded-2xl p-4 relative overflow-hidden">
+        <div className="bg-[#0e1525] border border-amber-500/30 rounded-2xl p-4 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-16 h-16 bg-amber-500/10 rounded-full blur-xl pointer-events-none" />
           <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider block mb-1">
-            ⚠️ Trials Expired
+            Trials Expired
           </span>
-          <div className="text-2xl font-black text-amber-300">
+          <div className="text-2xl font-extrabold text-amber-300 tabular-nums">
             {summary?.expiredTrials ?? 0}
           </div>
-          <span className="text-[10px] text-amber-400/90 font-bold mt-1 block">
+          <span className="text-[11px] text-amber-400/90 font-semibold mt-1 block">
             Payment Due: ₱3,000/mo
           </span>
         </div>
 
-        <div className="bg-slate-900/80 border border-emerald-500/30 rounded-2xl p-4">
+        <div className="bg-[#0e1525] border border-emerald-500/25 rounded-2xl p-4">
           <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider block mb-1">
-            💎 Paid Active
+            Paid Active
           </span>
-          <div className="text-2xl font-black text-emerald-300">{summary?.paidActive ?? 0}</div>
-          <span className="text-[10px] text-emerald-400/70 mt-1 block">₱3k/mo Recurring</span>
+          <div className="text-2xl font-extrabold text-emerald-300 tabular-nums">{summary?.paidActive ?? 0}</div>
+          <span className="text-[11px] text-emerald-400/70 mt-1 block">₱3k/mo Recurring</span>
         </div>
 
-        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 col-span-2 lg:col-span-1">
+        <div className="bg-[#0e1525] border border-slate-800/90 rounded-2xl p-4 col-span-2 lg:col-span-1">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
             Total Revenue
           </span>
-          <div className="text-2xl font-black text-white">
+          <div className="text-2xl font-extrabold text-white tabular-nums">
             ₱{(summary?.totalRevenueCollected ?? 0).toLocaleString()}
           </div>
-          <span className="text-[10px] text-emerald-400 mt-1 block">All-time collected</span>
+          <span className="text-[11px] text-emerald-400 mt-1 block">All-time collected</span>
         </div>
       </div>
 
       {/* 3. Payment Instructions & Action Guide Box */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="bg-[#0e1525] border border-slate-800/90 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="space-y-1 max-w-2xl">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />

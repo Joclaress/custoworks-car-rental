@@ -4,6 +4,10 @@ export default {
   theme: {
     extend: {
       colors: {
+        slate: {
+          750: '#243146',
+          850: '#131c2e',
+        },
         brand: {
           navy: '#0a1628',
           'navy-dark': '#060e1b',

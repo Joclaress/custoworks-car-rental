@@ -44,6 +44,36 @@
   background: #94a3b8;
 }
 
+.admin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #1e293b transparent;
+}
+.admin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.admin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+.admin-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.4);
+}
+
+.admin-console input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.admin-console select,
+.admin-console textarea {
+  color: #f8fafc;
+}
+
+.admin-console option {
+  background-color: #0f172a;
+  color: #f8fafc;
+}
+
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
   .safe-area-pb {
     padding-bottom: calc(0.625rem + env(safe-area-inset-bottom));

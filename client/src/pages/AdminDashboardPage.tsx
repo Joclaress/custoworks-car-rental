@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { Booking, Vehicle, Payment, Destination, PaymentMethod } from '../types';
@@ -10,6 +11,7 @@ import { AdminPartnersTab } from '../components/admin/AdminPartnersTab';
 import { AdminSponsorsTab } from '../components/admin/AdminSponsorsTab';
 import { AdminDailyDispatchSchedule } from '../components/admin/AdminDailyDispatchSchedule';
 import { PartnerDispatchModal } from '../components/admin/PartnerDispatchModal';
+import { AdminShell, AdminNavItem, AdminTabId } from '../components/admin/AdminShell';
 import { formatPeso, formatDate } from '../lib/utils';
 import {
   LayoutDashboard,
@@ -58,8 +60,10 @@ import {
 } from 'lucide-react';
 
 export const AdminDashboardPage: React.FC = () => {
-  const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'BOOKINGS' | 'CALENDAR' | 'VEHICLES' | 'PRICING' | 'PAYMENTS' | 'REQUIREMENTS' | 'QUOTATIONS' | 'USERS' | 'SETTINGS' | 'PARTNERS' | 'SPONSORS'>('OVERVIEW');
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<AdminTabId>('OVERVIEW');
+  const [syncingData, setSyncingData] = useState<boolean>(false);
   // Phone Simulator Modal State
   const [phoneSimulatorOpen, setPhoneSimulatorOpen] = useState<boolean>(false);
   const [simulatorDevice, setSimulatorDevice] = useState<'IPHONE_15' | 'GALAXY_S24' | 'IPHONE_SE'>('IPHONE_15');
@@ -67,7 +71,6 @@ export const AdminDashboardPage: React.FC = () => {
   const [simulatorZoom, setSimulatorZoom] = useState<number>(0.85);
   const [simulatorOrientation, setSimulatorOrientation] = useState<'PORTRAIT' | 'LANDSCAPE'>('PORTRAIT');
   const isEmbedMobile = typeof window !== 'undefined' && window.location.search.includes('mobile_sim=1');
-  const [mobileTabMenuOpen, setMobileTabMenuOpen] = useState<boolean>(false);
 
   // Stats & Overview
   const [stats, setStats] = useState<any>(null);
@@ -1153,287 +1156,249 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  const adminTabs = [
-    { id: 'OVERVIEW', label: 'Overview', icon: LayoutDashboard },
-    { id: 'BOOKINGS', label: 'Bookings', icon: Clock, badge: bookings.filter((b) => b.status === 'CONFIRMED' || b.status === 'ONGOING').length },
-    { id: 'CALENDAR', label: 'Calendar', icon: Calendar },
-    { id: 'VEHICLES', label: 'Fleet', icon: Car, badge: vehicles.length },
-    { id: 'PRICING', label: 'Pricing Matrix', icon: DollarSign },
-    { id: 'PAYMENTS', label: 'Payments', icon: Receipt, badge: stats?.pendingPayments, badgeAmber: true },
-    { id: 'REQUIREMENTS', label: 'Requirements', icon: FileCheck2 },
-    { id: 'QUOTATIONS', label: 'Quotations', icon: FileText },
-    { id: 'PARTNERS', label: 'Tie-Up Partners', icon: Handshake },
-    { id: 'SPONSORS', label: 'Sponsors & Ads', icon: Megaphone },
-    { id: 'USERS', label: 'Staff Accounts', icon: Users },
-    { id: 'SETTINGS', label: 'Settings', icon: Settings },
+  const adminNavItems: AdminNavItem[] = [
+    {
+      id: 'OVERVIEW',
+      label: 'Overview',
+      description: 'Live dispatch summary, monthly gross revenue, and offline ledger',
+      group: 'OPERATIONS',
+      icon: LayoutDashboard,
+    },
+    {
+      id: 'BOOKINGS',
+      label: 'Bookings',
+      description: 'Manage reservations, vehicle releases, returns, and transfers',
+      group: 'OPERATIONS',
+      icon: Clock,
+      badge: bookings.filter((b) => b.status === 'CONFIRMED' || b.status === 'ONGOING').length,
+      badgeTone: 'blue',
+    },
+    {
+      id: 'CALENDAR',
+      label: 'Calendar',
+      description: 'Visual fleet availability timeline and maintenance blocks',
+      group: 'OPERATIONS',
+      icon: Calendar,
+    },
+    {
+      id: 'PAYMENTS',
+      label: 'Payments',
+      description: 'Verify GCash, Maya, and BDO receipts & track revenue',
+      group: 'OPERATIONS',
+      icon: Receipt,
+      badge: stats?.pendingPayments,
+      badgeTone: 'amber',
+    },
+    {
+      id: 'REQUIREMENTS',
+      label: 'Requirements',
+      description: 'Review self-drive licenses, LTMS QR codes, and AI verification',
+      group: 'OPERATIONS',
+      icon: FileCheck2,
+    },
+    {
+      id: 'VEHICLES',
+      label: 'Fleet Inventory',
+      description: 'Manage rental units, specs, plates, and availability status',
+      group: 'FLEET',
+      icon: Car,
+      badge: vehicles.length,
+      badgeTone: 'slate',
+    },
+    {
+      id: 'PRICING',
+      label: 'Pricing Matrix',
+      description: 'Configure destination rates, 12h/24h/weekly tiers, and add-on fees',
+      group: 'FLEET',
+      icon: DollarSign,
+    },
+    {
+      id: 'QUOTATIONS',
+      label: 'Quotations',
+      description: 'Build PDF quotes, email clients, and respond to inquiries',
+      group: 'GROWTH',
+      icon: FileText,
+    },
+    {
+      id: 'PARTNERS',
+      label: 'Tie-Up Partners',
+      description: 'Review 80/20 consignment vehicle owner applications',
+      group: 'GROWTH',
+      icon: Handshake,
+    },
+    {
+      id: 'SPONSORS',
+      label: 'Sponsors & Ads',
+      description: 'Manage local partner banners, 14-day trials, and monthly billing',
+      group: 'GROWTH',
+      icon: Megaphone,
+    },
+    {
+      id: 'USERS',
+      label: 'Staff Accounts',
+      description: 'Manage administrator and dispatch staff portal access',
+      group: 'SYSTEM',
+      icon: Users,
+    },
+    {
+      id: 'SETTINGS',
+      label: 'Settings',
+      description: 'Company profile, payment accounts, QR codes, and maintenance',
+      group: 'SYSTEM',
+      icon: Settings,
+    },
   ];
 
+  const handleGlobalSync = async () => {
+    setSyncingData(true);
+    try {
+      await Promise.all([fetchStats(), fetchBookings(), fetchVehiclesAndMaster()]);
+    } finally {
+      setTimeout(() => setSyncingData(false), 350);
+    }
+  };
+
+  const handleAdminLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
   return (
-    <div className="min-h-screen bg-[#070b14] text-slate-100 flex flex-col selection:bg-blue-600 selection:text-white">
-      {/* Top Executive Command Header */}
-      <header className="bg-slate-900/95 border-b border-slate-800/90 backdrop-blur-md sticky top-0 z-40 shadow-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap justify-between items-center gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-blue-500 text-white flex items-center justify-center font-black shadow-lg shadow-blue-500/30">
-              <Car className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-black text-sm tracking-tight text-white uppercase">CUSTOWORKS</span>
-                <span className="bg-amber-400/20 text-amber-300 border border-amber-400/40 text-[10px] font-black px-2 py-0.5 rounded tracking-wider uppercase">
-                  ADMIN CONSOLE
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-0.5">
-                <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-[11px] font-medium text-slate-300">Live Operations · Naga City Garage (Beside SM)</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => {
-                fetchStats();
-                fetchBookings();
-                fetchVehiclesAndMaster();
-              }}
-              title="Refresh live operations data"
-              className="bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 text-slate-300 hover:text-white text-xs font-semibold px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 shadow-sm"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Refresh</span>
-            </button>
-
-            <a
-              href="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 text-slate-300 hover:text-white text-xs font-semibold px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 shadow-sm"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Live Website</span>
-            </a>
-
-            {/* View as Phone Simulator Trigger Button (Desktop/Laptop only) */}
-            {!isEmbedMobile && (
-              <button
-                type="button"
-                onClick={() => setPhoneSimulatorOpen(true)}
-                title="Preview how Admin & Customer sites look on mobile phones"
-                className="bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 text-amber-300 hover:text-white text-xs font-bold px-3 py-2 rounded-xl transition-all hidden md:flex items-center gap-1.5 shadow-sm"
-              >
-                <Smartphone className="w-3.5 h-3.5 text-amber-400" />
-                <span>📱 View as Phone</span>
-              </button>
-            )}
-
-            <button
-              onClick={() => setAddVehicleModalOpen(true)}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-lg shadow-blue-600/25 transition-all flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Vehicle</span>
-            </button>
-
-            {/* Operator Avatar */}
-            <div className="flex items-center gap-2 pl-3 border-l border-slate-800 text-xs">
-              <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 text-blue-400 font-bold flex items-center justify-center text-xs shadow-inner">
-                {user?.fullName?.charAt(0) || 'A'}
-              </div>
-              <div className="hidden md:block leading-tight">
-                <p className="font-bold text-white text-xs truncate max-w-[120px]">{user?.fullName}</p>
-                <p className="text-[10px] text-slate-400 capitalize">{user?.role?.toLowerCase() || 'Administrator'}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Admin Content Container */}
-      <div className="flex-1 max-w-7xl mx-auto w-full px-3.5 sm:px-6 lg:px-8 py-4 sm:py-7 space-y-5 sm:space-y-6">
-        {/* Mobile Tab Quick Switcher (visible on real phones) */}
-        <div className="md:hidden">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setMobileTabMenuOpen(!mobileTabMenuOpen)}
-                  className="w-full flex items-center justify-between bg-slate-900 border border-slate-700/80 p-2.5 rounded-xl text-left shadow-sm active:bg-slate-850"
-                >
-                  <div className="flex items-center gap-2">
-                    {React.createElement(
-                      adminTabs.find((t) => t.id === activeTab)?.icon || LayoutDashboard,
-                      { className: 'w-4 h-4 text-blue-400 shrink-0' }
-                    )}
-                    <span className="font-bold text-white text-xs truncate">
-                      Section: {adminTabs.find((t) => t.id === activeTab)?.label}
-                    </span>
-                    {adminTabs.find((t) => t.id === activeTab)?.badge ? (
-                      <span className="bg-amber-400 text-slate-950 text-[10px] font-black px-1.5 py-0.2 rounded-full">
-                        {adminTabs.find((t) => t.id === activeTab)?.badge}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="flex items-center gap-1 text-[11px] text-slate-400 font-semibold shrink-0">
-                    <span>Switch</span>
-                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${mobileTabMenuOpen ? 'rotate-180' : ''}`} />
-                  </div>
-                </button>
-
-                {mobileTabMenuOpen && (
-                  <div className="absolute top-full left-0 right-0 mt-1.5 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-1.5 z-50 grid grid-cols-2 gap-1 backdrop-blur-md">
-                    {adminTabs.map((tab) => {
-                      const Icon = tab.icon;
-                      const isActive = activeTab === tab.id;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => {
-                            setActiveTab(tab.id as any);
-                            setMobileTabMenuOpen(false);
-                          }}
-                          className={`flex items-center justify-between p-2 rounded-lg text-left text-xs font-bold transition-all ${
-                            isActive
-                              ? 'bg-blue-600 text-white shadow'
-                              : 'hover:bg-slate-800 text-slate-300'
-                          }`}
-                        >
-                          <div className="flex items-center gap-1.5 truncate">
-                            <Icon className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate">{tab.label}</span>
-                          </div>
-                          {tab.badge !== undefined && tab.badge > 0 && (
-                            <span className={`text-[10px] px-1 py-0.2 rounded-full font-black ${tab.badgeAmber ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-white'}`}>
-                              {tab.badge}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Modern Navigation Tabs */}
-            <div className="flex gap-2 overflow-x-auto pb-2 border-b border-slate-800/80 text-xs font-bold">
-              {adminTabs.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id as any)}
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all shrink-0 border ${
-                      isActive
-                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-500/80 shadow-lg shadow-blue-600/25'
-                        : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-850 hover:border-slate-700'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                    <span>{tab.label}</span>
-                    {tab.badge !== undefined && tab.badge > 0 && (
-                      <span
-                        className={`ml-1 text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                          tab.badgeAmber
-                            ? 'bg-amber-400 text-slate-950 font-bold'
-                            : isActive
-                            ? 'bg-white/25 text-white'
-                            : 'bg-slate-800 text-slate-300 border border-slate-700'
-                        }`}
-                      >
-                        {tab.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
+    <>
+      <AdminShell
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        navItems={adminNavItems}
+        user={user}
+        onLogout={handleAdminLogout}
+        onRefresh={handleGlobalSync}
+        refreshing={syncingData}
+        onAddVehicle={() => setAddVehicleModalOpen(true)}
+        onOpenPhoneSimulator={() => setPhoneSimulatorOpen(true)}
+        isEmbedMobile={isEmbedMobile}
+      >
         {/* TAB 1: OVERVIEW METRICS */}
         {activeTab === 'OVERVIEW' && stats && (
-          <div className="space-y-6">
-            {/* Top Stat Cards (Using Modern UI Aesthetic) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="space-y-6 animate-fadeIn">
+            {/* Top Executive KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
               {/* Card 1: Today's Dispatch */}
-              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 backdrop-blur-sm flex flex-col justify-between hover:border-blue-500/50 transition-all shadow-md group">
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <Calendar className="w-5 h-5" />
-                  </div>
+              <div className="bg-[#0e1525] border border-slate-800/90 rounded-2xl p-5 flex flex-col justify-between hover:border-blue-500/40 transition-all group">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">Today's Dispatch</p>
-                    <p className="text-2xl sm:text-3xl font-black text-white mt-0.5">{stats.todaysBookings}</p>
-                    <p className="text-[11px] text-slate-400 mt-1">Pickups scheduled today</p>
+                    <p className="text-[11px] uppercase tracking-wider text-slate-400 font-bold">
+                      Today's Dispatch
+                    </p>
+                    <p className="text-3xl font-extrabold text-white mt-1.5 tabular-nums tracking-tight">
+                      {stats.todaysBookings}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">Pickups scheduled today</p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
+                    <Calendar className="w-5 h-5" />
                   </div>
                 </div>
                 <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                  <span className="text-slate-400 text-[11px]">Today's schedule</span>
-                  <button onClick={() => { setActiveTab('BOOKINGS'); setBookingSubTab('SCHEDULE'); }} className="text-blue-400 font-bold hover:underline">
-                    View schedule →
+                  <span className="text-slate-500">Release queue</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('BOOKINGS');
+                      setBookingSubTab('SCHEDULE');
+                    }}
+                    className="text-blue-400 font-semibold hover:text-blue-300 inline-flex items-center gap-1 transition-colors"
+                  >
+                    View schedule <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
               </div>
 
               {/* Card 2: Pending Payment / Verification */}
-              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 backdrop-blur-sm flex flex-col justify-between hover:border-amber-500/50 transition-all shadow-md group">
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <Receipt className="w-5 h-5" />
-                  </div>
+              <div className="bg-[#0e1525] border border-slate-800/90 rounded-2xl p-5 flex flex-col justify-between hover:border-amber-500/40 transition-all group">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">Pending Payments</p>
-                    <p className="text-2xl sm:text-3xl font-black text-amber-400 mt-0.5">{stats.pendingPayments}</p>
-                    <p className="text-[11px] text-slate-400 mt-1">Receipts awaiting review</p>
+                    <p className="text-[11px] uppercase tracking-wider text-slate-400 font-bold">
+                      Pending Payments
+                    </p>
+                    <p className="text-3xl font-extrabold text-amber-400 mt-1.5 tabular-nums tracking-tight">
+                      {stats.pendingPayments}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">Receipts awaiting review</p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                    <Receipt className="w-5 h-5" />
                   </div>
                 </div>
                 <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                  <span className="text-slate-400 text-[11px]">GCash & Bank slips</span>
-                  <button onClick={() => setActiveTab('PAYMENTS')} className="text-amber-400 font-bold hover:underline">
-                    Verify now →
+                  <span className="text-slate-500">GCash & BDO slips</span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('PAYMENTS')}
+                    className="text-amber-400 font-semibold hover:text-amber-300 inline-flex items-center gap-1 transition-colors"
+                  >
+                    Verify now <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
               </div>
 
               {/* Card 3: Ongoing Rentals */}
-              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 backdrop-blur-sm flex flex-col justify-between hover:border-indigo-500/50 transition-all shadow-md group">
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <Car className="w-5 h-5" />
-                  </div>
+              <div className="bg-[#0e1525] border border-slate-800/90 rounded-2xl p-5 flex flex-col justify-between hover:border-indigo-500/40 transition-all group">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">Ongoing Rentals</p>
-                    <p className="text-2xl sm:text-3xl font-black text-blue-400 mt-0.5">{stats.ongoingRentals}</p>
-                    <p className="text-[11px] text-slate-400 mt-1">Vehicles currently on road</p>
+                    <p className="text-[11px] uppercase tracking-wider text-slate-400 font-bold">
+                      Ongoing Rentals
+                    </p>
+                    <p className="text-3xl font-extrabold text-indigo-400 mt-1.5 tabular-nums tracking-tight">
+                      {stats.ongoingRentals}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">Vehicles currently on road</p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
+                    <Car className="w-5 h-5" />
                   </div>
                 </div>
                 <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                  <span className="text-slate-400 text-[11px]">Customer trips active</span>
-                  <button onClick={() => { setActiveTab('BOOKINGS'); setBookingFilterStatus('ONGOING'); }} className="text-blue-400 font-bold hover:underline">
-                    Track trips →
+                  <span className="text-slate-500">Active customer trips</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('BOOKINGS');
+                      setBookingFilterStatus('ONGOING');
+                    }}
+                    className="text-indigo-400 font-semibold hover:text-indigo-300 inline-flex items-center gap-1 transition-colors"
+                  >
+                    Track trips <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
               </div>
 
               {/* Card 4: Available Fleet */}
-              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 backdrop-blur-sm flex flex-col justify-between hover:border-emerald-500/50 transition-all shadow-md group">
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <ShieldCheck className="w-5 h-5" />
-                  </div>
+              <div className="bg-[#0e1525] border border-slate-800/90 rounded-2xl p-5 flex flex-col justify-between hover:border-emerald-500/40 transition-all group">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">Available Fleet</p>
-                    <p className="text-2xl sm:text-3xl font-black text-emerald-400 mt-0.5">
-                      {stats.availableVehicles} <span className="text-sm font-semibold text-slate-400">/ {stats.totalVehicles}</span>
+                    <p className="text-[11px] uppercase tracking-wider text-slate-400 font-bold">
+                      Available Fleet
                     </p>
-                    <p className="text-[11px] text-slate-400 mt-1">{stats.totalVehicles - stats.availableVehicles} units currently dispatched</p>
+                    <p className="text-3xl font-extrabold text-emerald-400 mt-1.5 tabular-nums tracking-tight">
+                      {stats.availableVehicles}{' '}
+                      <span className="text-sm font-semibold text-slate-500">/ {stats.totalVehicles}</span>
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      {stats.totalVehicles - stats.availableVehicles} units currently dispatched
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5" />
                   </div>
                 </div>
                 <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                  <span className="text-slate-400 text-[11px]">Garage readiness</span>
-                  <button onClick={() => setActiveTab('VEHICLES')} className="text-emerald-400 font-bold hover:underline">
-                    Manage fleet →
+                  <span className="text-slate-500">Garage readiness</span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('VEHICLES')}
+                    className="text-emerald-400 font-semibold hover:text-emerald-300 inline-flex items-center gap-1 transition-colors"
+                  >
+                    Manage fleet <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
               </div>
@@ -1851,7 +1816,7 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* TAB 2: BOOKINGS MANAGEMENT */}
         {activeTab === 'BOOKINGS' && (
-          <div className="space-y-6">
+          <div className="space-y-5 animate-fadeIn">
             {/* Auto-Complete / Ended Rentals Banner */}
             {(() => {
               const endedOngoing = bookings.filter(
@@ -1859,17 +1824,17 @@ export const AdminDashboardPage: React.FC = () => {
               );
               if (endedOngoing.length === 0) return null;
               return (
-                <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-xs">
+                <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold text-lg shadow-sm">
-                      ⏰
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
+                      <Clock className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="font-extrabold text-amber-950 text-sm">
-                        {endedOngoing.length} Rental(s) Scheduled Return Time Has Reached / Passed!
+                      <h4 className="font-bold text-amber-200 text-sm">
+                        {endedOngoing.length} Rental{endedOngoing.length === 1 ? '' : 's'} Reached Scheduled Return Time
                       </h4>
-                      <p className="text-xs text-amber-800">
-                        Vehicle return inspection and ₱1,000 security deposit refund is ready to be confirmed to mark them as completed.
+                      <p className="text-xs text-amber-200/75 mt-0.5">
+                        Complete return inspection and ₱1,000 security deposit refund to close these bookings.
                       </p>
                     </div>
                   </div>
@@ -1879,7 +1844,7 @@ export const AdminDashboardPage: React.FC = () => {
                         key={b.id}
                         type="button"
                         onClick={() => openCompleteModal(b)}
-                        className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
+                        className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5"
                       >
                         <CheckCircle className="w-3.5 h-3.5" /> Complete #{b.reference}
                       </button>
@@ -1890,35 +1855,35 @@ export const AdminDashboardPage: React.FC = () => {
             })()}
 
             {/* Sub-view switcher for Bookings */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 p-2.5 rounded-2xl border border-slate-800">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0e1525] p-2 rounded-2xl border border-slate-800/90">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setBookingSubTab('ALL')}
                   className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                     bookingSubTab === 'ALL'
-                      ? 'bg-blue-600 text-white shadow-md'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5" />
-                  All Bookings Records ({bookings.length})
+                  All Bookings ({bookings.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setBookingSubTab('SCHEDULE')}
                   className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                     bookingSubTab === 'SCHEDULE'
-                      ? 'bg-blue-600 text-white shadow-md'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
                   }`}
                 >
                   <Calendar className="w-3.5 h-3.5" />
-                  📅 Daily Vehicle Release & Dispatch Schedule
+                  Daily Release & Dispatch
                 </button>
               </div>
 
-              <span className="text-[11px] text-slate-400 font-medium px-2">
+              <span className="text-[11px] text-slate-500 font-medium px-2 hidden sm:inline">
                 Naga City Garage Operations
               </span>
             </div>
@@ -1932,12 +1897,12 @@ export const AdminDashboardPage: React.FC = () => {
             ) : (
               <>
             {/* Filter & Search Bar */}
-            <div className="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md flex flex-col md:flex-row gap-3 justify-between items-center">
+            <div className="bg-[#0e1525] p-4 rounded-2xl border border-slate-800/90 flex flex-col md:flex-row gap-3 justify-between items-center">
               <div className="flex flex-wrap gap-2 w-full md:w-auto items-center">
                 <select
                   value={bookingFilterStatus}
                   onChange={(e) => setBookingFilterStatus(e.target.value)}
-                  className="bg-slate-800 border border-slate-700 text-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-blue-500"
+                  className="bg-slate-900 border border-slate-700/80 text-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-blue-500"
                 >
                   <option value="">All Statuses</option>
                   <option value="PENDING_PAYMENT">Pending Payment</option>
@@ -1953,50 +1918,53 @@ export const AdminDashboardPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setBookingFilterStatus('CONFIRMED')}
-                  className={`text-xs px-3 py-1.5 rounded-xl font-bold transition-all border ${
+                  className={`text-xs px-3 py-2 rounded-xl font-semibold transition-all border inline-flex items-center gap-1.5 ${
                     bookingFilterStatus === 'CONFIRMED'
-                      ? 'bg-blue-600 text-white border-blue-500 shadow-md'
-                      : 'bg-slate-800/80 text-blue-300 border-slate-700 hover:bg-slate-750'
+                      ? 'bg-blue-600 text-white border-blue-500'
+                      : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'
                   }`}
                 >
-                  🚗 Ready for Pickup ({bookings.filter((b) => b.status === 'CONFIRMED').length})
+                  <Car className="w-3.5 h-3.5 text-blue-400" />
+                  Ready ({bookings.filter((b) => b.status === 'CONFIRMED').length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setBookingFilterStatus('ONGOING')}
-                  className={`text-xs px-3 py-1.5 rounded-xl font-bold transition-all border ${
+                  className={`text-xs px-3 py-2 rounded-xl font-semibold transition-all border inline-flex items-center gap-1.5 ${
                     bookingFilterStatus === 'ONGOING'
-                      ? 'bg-indigo-600 text-white border-indigo-500 shadow-md'
-                      : 'bg-slate-800/80 text-indigo-300 border-slate-700 hover:bg-slate-750'
+                      ? 'bg-indigo-600 text-white border-indigo-500'
+                      : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'
                   }`}
                 >
-                  🛣️ Ongoing ({bookings.filter((b) => b.status === 'ONGOING').length})
+                  <KeyRound className="w-3.5 h-3.5 text-indigo-400" />
+                  Ongoing ({bookings.filter((b) => b.status === 'ONGOING').length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setBookingFilterStatus('COMPLETED')}
-                  className={`text-xs px-3 py-1.5 rounded-xl font-bold transition-all border ${
+                  className={`text-xs px-3 py-2 rounded-xl font-semibold transition-all border inline-flex items-center gap-1.5 ${
                     bookingFilterStatus === 'COMPLETED'
-                      ? 'bg-emerald-600 text-white border-emerald-500 shadow-md'
-                      : 'bg-slate-800/80 text-emerald-300 border-slate-700 hover:bg-slate-750'
+                      ? 'bg-emerald-600 text-white border-emerald-500'
+                      : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'
                   }`}
                 >
-                  ✅ Completed
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  Completed
                 </button>
 
-                <div className="h-5 w-px bg-slate-700 hidden sm:block mx-1" />
+                <div className="h-5 w-px bg-slate-800 hidden sm:block mx-0.5" />
 
                 <button
                   type="button"
                   onClick={() => setBookingServiceFilter((prev) => (prev === 'TRANSFER' ? 'ALL' : 'TRANSFER'))}
-                  className={`text-xs px-3 py-1.5 rounded-xl font-bold transition-all border flex items-center gap-1.5 ${
+                  className={`text-xs px-3 py-2 rounded-xl font-semibold transition-all border inline-flex items-center gap-1.5 ${
                     bookingServiceFilter === 'TRANSFER'
-                      ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md ring-2 ring-amber-400/40'
-                      : 'bg-slate-800/80 text-amber-300 border-slate-700 hover:bg-slate-750'
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-slate-900/90 text-amber-300 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   <Plane className="w-3.5 h-3.5" />
-                  <span>🚖 Transfers ({bookings.filter((b) => b.destination?.slug?.includes('airport') || (b.deliveryAddress && b.deliveryAddress.includes('➔'))).length})</span>
+                  <span>Transfers ({bookings.filter((b) => b.destination?.slug?.includes('airport') || (b.deliveryAddress && b.deliveryAddress.includes('➔'))).length})</span>
                 </button>
 
                 {(bookingFilterStatus || bookingServiceFilter !== 'ALL') && (
@@ -2008,7 +1976,7 @@ export const AdminDashboardPage: React.FC = () => {
                     }}
                     className="text-xs text-slate-400 hover:text-white underline font-semibold px-1"
                   >
-                    Clear Filter
+                    Clear
                   </button>
                 )}
               </div>
@@ -2020,18 +1988,18 @@ export const AdminDashboardPage: React.FC = () => {
                   value={bookingSearch}
                   onChange={(e) => setBookingSearch(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && fetchBookings()}
-                  className="w-full bg-slate-800 border border-slate-750 text-white placeholder-slate-400 rounded-xl px-3 py-2 text-xs pr-8 focus:outline-none focus:border-blue-500"
+                  className="w-full bg-slate-900 border border-slate-700/80 text-white placeholder-slate-500 rounded-xl pl-3.5 pr-9 py-2 text-xs focus:outline-none focus:border-blue-500"
                 />
-                <Search className="w-4 h-4 text-slate-400 absolute right-2.5 top-2.5" />
+                <Search className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
               </div>
             </div>
 
             {/* Bookings Table */}
-            <div className="bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl overflow-hidden">
-              <div className="overflow-x-auto">
-                <div className="sm:hidden px-3.5 py-1.5 bg-slate-800/80 border-b border-slate-700/60 text-[10px] text-slate-300 font-semibold flex items-center justify-between">
-                  <span>📱 Customer Bookings</span>
-                  <span className="text-blue-400">👈 Swipe to view status 👉</span>
+            <div className="bg-[#0e1525] rounded-2xl border border-slate-800/90 overflow-hidden">
+              <div className="overflow-x-auto admin-scroll">
+                <div className="sm:hidden px-3.5 py-2 bg-slate-900/80 border-b border-slate-800 text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                  <span>Customer Bookings</span>
+                  <span className="text-blue-400">Scroll horizontally →</span>
                 </div>
                 <table className="w-full text-left text-xs min-w-[650px]">
                   <thead className="bg-slate-850/90 border-b border-slate-800 font-bold text-slate-400 uppercase tracking-wider text-[11px]">
@@ -2228,57 +2196,73 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* TAB 4: VEHICLE FLEET MANAGEMENT */}
         {activeTab === 'VEHICLES' && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap justify-between items-center bg-slate-900/90 p-4 sm:p-5 rounded-2xl border border-slate-800 shadow-md gap-4">
+          <div className="space-y-6 animate-fadeIn">
+            <div className="flex flex-wrap justify-between items-center bg-[#0e1525] p-5 rounded-2xl border border-slate-800/90 gap-4">
               <div>
-                <h3 className="font-bold text-base text-white">Vehicle Fleet Management</h3>
-                <p className="text-xs text-slate-400">Manage rental inventory, seating capacity, transmission, and photos.</p>
+                <h3 className="font-bold text-base text-white">Vehicle Fleet Inventory</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {vehicles.length} total unit{vehicles.length === 1 ? '' : 's'} registered • manage seating, transmission, plates, and visibility.
+                </p>
               </div>
               <button
+                type="button"
                 onClick={() => setAddVehicleModalOpen(true)}
-                className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-lg shadow-blue-600/25 flex items-center gap-1.5 transition-all"
+                className="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm shadow-blue-600/25 flex items-center gap-1.5 transition-all"
               >
                 <Plus className="w-4 h-4" /> Add New Vehicle
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
               {vehicles.map((v) => (
-                <div key={v.id} className="bg-slate-900/90 rounded-2xl border border-slate-800 p-5 shadow-lg space-y-3 hover:border-slate-700 transition-all">
-                  <div className="aspect-[16/10] bg-slate-800 rounded-xl overflow-hidden relative">
+                <div
+                  key={v.id}
+                  className="group bg-[#0e1525] rounded-2xl border border-slate-800/90 overflow-hidden hover:border-slate-700 transition-all flex flex-col"
+                >
+                  <div className="aspect-[16/10] bg-slate-900 overflow-hidden relative">
                     <img
                       src={v.images?.[0]?.url || '/images/hero.jpg'}
-                      alt=""
-                      className="w-full h-full object-cover"
+                      alt={v.name}
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                     />
-                    <span className="absolute top-2 right-2 bg-slate-950/80 text-white text-[10px] font-bold px-2 py-0.5 rounded border border-slate-800 backdrop-blur-sm">
-                      {v.transmission} · {v.seats} Seats
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
+                    <span className="absolute top-3 left-3 bg-slate-950/80 text-slate-200 text-[10px] font-bold px-2.5 py-1 rounded-full border border-white/10 backdrop-blur-sm">
+                      {v.category.replace('_', ' / ')}
+                    </span>
+                    <span
+                      className={`absolute top-3 right-3 text-[10px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-sm ${
+                        v.isPublished
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                          : 'bg-rose-500/20 text-rose-300 border-rose-400/30'
+                      }`}
+                    >
+                      {v.isPublished ? 'Published' : 'Hidden'}
+                    </span>
+                    <span className="absolute bottom-3 left-3 text-[11px] font-mono font-semibold text-white/90 bg-slate-950/60 px-2 py-0.5 rounded-md backdrop-blur-sm">
+                      {v.plateNumber || 'Plate Unassigned'}
                     </span>
                   </div>
 
-                  <div>
-                    <h4 className="font-extrabold text-base text-white">{v.name}</h4>
-                    <p className="text-xs text-slate-400 font-mono">Plate: {v.plateNumber || 'Unassigned'}</p>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 text-xs pt-1">
-                    <div className="flex gap-1.5">
-                      <span className="p-1 rounded bg-slate-800 text-slate-300 font-semibold border border-slate-700 text-[11px]">
-                        {v.category.replace('_', '/')}
-                      </span>
-                      <span className={`p-1 rounded font-semibold text-[11px] border ${v.isPublished ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border-rose-500/30'}`}>
-                        {v.isPublished ? 'Published' : 'Hidden'}
-                      </span>
+                  <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                    <div>
+                      <h4 className="font-bold text-base text-white tracking-tight">{v.name}</h4>
+                      <p className="text-xs text-slate-400 mt-1">
+                        {v.transmission === 'AT' ? 'Automatic' : 'Manual'} · {v.seats} Seats · {v.fuelType}
+                      </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteVehicle(v)}
-                      className="px-2 py-1 text-rose-400 hover:bg-rose-500/20 rounded-lg text-xs font-bold transition-colors flex items-center gap-1"
-                      title={`Delete unit ${v.name}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete</span>
-                    </button>
+
+                    <div className="flex items-center justify-between pt-3 border-t border-slate-800/80 text-xs">
+                      <span className="text-slate-500 font-medium">{v.year || 2025} Model</span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteVehicle(v)}
+                        className="px-2.5 py-1.5 text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                        title={`Delete unit ${v.name}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -3238,7 +3222,7 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
+      </AdminShell>
 
   {/* View Receipt Proof Modal / Lightbox */}
       {viewingReceiptPayment && (
@@ -5216,6 +5200,6 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         );
       })()}
-    </div>
+    </>
   );
 };

@@ -194,31 +194,31 @@ export const AdminUsersTab: React.FC = () => {
     <div className="space-y-6">
       {/* Toast Feedback */}
       {toastSuccess && (
-        <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-xl flex items-center justify-between text-xs text-emerald-800 shadow-sm animate-fadeIn">
+        <div className="bg-emerald-500/10 border border-emerald-500/30 p-4 rounded-xl flex items-center justify-between text-xs text-emerald-300 animate-fadeIn">
           <div className="flex items-center gap-2 font-medium">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{toastSuccess}</span>
           </div>
-          <button onClick={() => setToastSuccess(null)} className="text-emerald-600 hover:text-emerald-900">
+          <button onClick={() => setToastSuccess(null)} className="text-emerald-300 hover:text-white p-1">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {toastError && (
-        <div className="bg-rose-50 border border-rose-200 p-4 rounded-xl flex items-center justify-between text-xs text-rose-800 shadow-sm animate-fadeIn">
+        <div className="bg-rose-500/10 border border-rose-500/30 p-4 rounded-xl flex items-center justify-between text-xs text-rose-300 animate-fadeIn">
           <div className="flex items-center gap-2 font-medium">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
             <span>{toastError}</span>
           </div>
-          <button onClick={() => setToastError(null)} className="text-rose-600 hover:text-rose-900">
+          <button onClick={() => setToastError(null)} className="text-rose-300 hover:text-white p-1">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {/* Header & Action Bar */}
-      <div className="bg-slate-900/90 p-6 rounded-2xl border border-slate-800 shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="bg-[#0e1525] p-5 sm:p-6 rounded-2xl border border-slate-800/90 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold">
@@ -309,7 +309,7 @@ export const AdminUsersTab: React.FC = () => {
       </div>
 
       {/* Users Table */}
-      <div className="bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl overflow-hidden">
+      <div className="bg-[#0e1525] rounded-2xl border border-slate-800/90 overflow-hidden">
         {loading ? (
           <div className="py-16 text-center text-xs text-slate-400">
             <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-400 mb-2" />

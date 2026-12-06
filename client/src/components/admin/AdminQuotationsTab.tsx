@@ -469,12 +469,12 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
     <div className="space-y-6">
       {/* Notifications Banner */}
       {actionSuccess && (
-        <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center justify-between text-xs text-emerald-800">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+        <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center justify-between text-xs text-emerald-300">
+          <div className="flex items-center gap-2 font-medium">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{actionSuccess}</span>
           </div>
-          <button onClick={() => setActionSuccess(null)} className="text-emerald-700 hover:text-emerald-900">
+          <button onClick={() => setActionSuccess(null)} className="text-emerald-300 hover:text-white p-1">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -537,16 +537,16 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
       )}
 
       {/* Header & Main Controls */}
-      <div className="bg-slate-900/90 p-6 rounded-2xl border border-slate-800 shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="bg-[#0e1525] p-5 sm:p-6 rounded-2xl border border-slate-800/90 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/20 text-blue-400 flex items-center justify-center font-bold">
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-black text-white">Official Quotations & Customer Inquiries</h2>
-              <p className="text-xs text-slate-400">
-                Generate professional customer quotations, choose from pre-built templates, and manage direct inquiries.
+              <h2 className="text-base sm:text-lg font-extrabold text-white tracking-tight">Official Quotations & Customer Inquiries</h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Generate branded PDF quotations, apply preset templates, and respond to client inquiries.
               </p>
             </div>
           </div>
@@ -567,7 +567,7 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
               if (templates.length > 0) applyTemplate(templates[0]);
               setBuilderOpen(true);
             }}
-            className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-lg shadow-blue-500/20 transition-all"
+            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm shadow-blue-600/25 transition-all"
           >
             <Plus className="w-4 h-4" /> Create New Quotation
           </button>
@@ -575,14 +575,14 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
       </div>
 
       {/* Sub Tabs Switcher */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-2 text-xs font-bold">
+      <div className="flex flex-wrap items-center gap-2 bg-[#0e1525] p-2 rounded-2xl border border-slate-800/90 text-xs font-bold">
         <button
           type="button"
           onClick={() => setSubTab('QUOTATIONS')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all border ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all ${
             subTab === 'QUOTATIONS'
-              ? 'bg-blue-600 text-white border-blue-500 shadow-md'
-              : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-850'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
           }`}
         >
           <FileText className="w-4 h-4" />
@@ -592,10 +592,10 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
         <button
           type="button"
           onClick={() => setSubTab('INQUIRIES')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all border relative ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all relative ${
             subTab === 'INQUIRIES'
-              ? 'bg-blue-600 text-white border-blue-500 shadow-md'
-              : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-850'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
           }`}
         >
           <MessageSquare className="w-4 h-4" />
@@ -610,10 +610,10 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
         <button
           type="button"
           onClick={() => setSubTab('TEMPLATES')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all border ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all ${
             subTab === 'TEMPLATES'
-              ? 'bg-blue-600 text-white border-blue-500 shadow-md'
-              : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-850'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
           }`}
         >
           <Sparkles className="w-4 h-4" />
@@ -624,7 +624,7 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
       {/* SUBTAB 1: SAVED QUOTATIONS */}
       {subTab === 'QUOTATIONS' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-sm">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               <input
@@ -632,16 +632,18 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
                 placeholder="Search by quote #, customer, or car..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-blue"
+                className="w-full bg-[#0e1525] border border-slate-700/80 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
               />
             </div>
-            <span className="text-xs text-slate-500">Showing {filteredQuotes.length} quotations</span>
+            <span className="text-xs text-slate-400 font-medium">
+              Showing {filteredQuotes.length} quotation{filteredQuotes.length === 1 ? '' : 's'}
+            </span>
           </div>
 
           {filteredQuotes.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-              <FileText className="w-10 h-10 text-slate-300 mx-auto" />
-              <h3 className="font-bold text-slate-700 text-sm">No quotations found</h3>
+            <div className="bg-[#0e1525] rounded-2xl border border-slate-800/90 p-12 text-center space-y-3">
+              <FileText className="w-10 h-10 text-slate-600 mx-auto" />
+              <h3 className="font-bold text-white text-sm">No quotations found</h3>
               <p className="text-xs text-slate-400 max-w-md mx-auto">
                 Create a new quotation using one of the 5 official Custoworks templates, or generate one directly from incoming customer inquiries.
               </p>
@@ -651,84 +653,88 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
                   if (templates.length > 0) applyTemplate(templates[0]);
                   setBuilderOpen(true);
                 }}
-                className="bg-brand-blue text-white font-bold text-xs px-4 py-2 rounded-xl"
+                className="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors"
               >
                 Create Quotation
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {filteredQuotes.map((q) => (
                 <div
                   key={q.id}
-                  className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+                  className="bg-[#0e1525] rounded-2xl border border-slate-800/90 p-5 hover:border-blue-500/40 transition-all flex flex-col justify-between"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-mono text-xs font-extrabold text-brand-blue bg-blue-50 px-2 py-0.5 rounded">
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="font-mono text-xs font-bold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2.5 py-0.5 rounded-lg">
                         #{q.id}
                       </span>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase border ${
                           q.status === 'SENT'
-                            ? 'bg-blue-100 text-blue-700'
+                            ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
                             : q.status === 'ACCEPTED'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-slate-100 text-slate-600'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : 'bg-slate-800 text-slate-300 border-slate-700'
                         }`}
                       >
                         {q.status}
                       </span>
                     </div>
 
-                    <h4 className="font-bold text-sm text-slate-900 truncate">{q.customerName}</h4>
-                    <p className="text-xs text-slate-500 truncate">{q.customerEmail} • {q.customerPhone}</p>
+                    <h4 className="font-bold text-sm text-white truncate">{q.customerName}</h4>
+                    <p className="text-xs text-slate-400 truncate mt-0.5">
+                      {q.customerEmail} • {q.customerPhone}
+                    </p>
 
-                    <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">Vehicle:</span>
-                        <span className="font-semibold text-slate-800 truncate max-w-[170px]">{q.vehicleName}</span>
+                    <div className="mt-4 pt-3.5 border-t border-slate-800/80 space-y-2 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-400">Vehicle</span>
+                        <span className="font-semibold text-slate-200 truncate max-w-[180px]">{q.vehicleName}</span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">Rental Mode:</span>
-                        <span className="font-semibold text-slate-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-400">Rental Mode</span>
+                        <span className="font-semibold text-slate-200">
                           {q.rentalType === 'WITH_DRIVER' ? 'With Driver' : 'Self-Drive'}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">Duration:</span>
-                        <span className="font-semibold text-slate-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-400">Duration</span>
+                        <span className="font-semibold text-slate-200">
                           {q.durationLabel} {q.numberOfDays && q.numberOfDays > 1 ? `(${q.numberOfDays} Days)` : ''}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between pt-1 font-bold text-slate-900">
-                        <span>Total Estimated:</span>
-                        <span className="text-brand-blue text-sm">₱{q.totalRentalAmount.toLocaleString()}</span>
+                      <div className="flex items-center justify-between pt-2 border-t border-slate-800/60 font-bold">
+                        <span className="text-slate-300">Total Estimated</span>
+                        <span className="text-emerald-400 text-sm tabular-nums">
+                          ₱{q.totalRentalAmount.toLocaleString()}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="mt-4 pt-3.5 border-t border-slate-800/80 flex items-center justify-between gap-1.5">
                     <button
                       type="button"
                       onClick={() => setViewingQuotation(q)}
-                      className="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs py-2 px-3 rounded-lg border border-slate-200 text-center transition-colors"
+                      className="flex-1 bg-slate-800/90 hover:bg-slate-800 text-slate-200 hover:text-white font-semibold text-xs py-2 px-3 rounded-xl border border-slate-700/80 text-center transition-colors"
                     >
                       View Quote
                     </button>
                     <a
                       href={api.getFileUrl(`/contact/admin/quotations/${q.id}/pdf`)}
                       download={`Custoworks-Quotation-${q.id}.pdf`}
-                      className="bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs p-2 rounded-lg border border-slate-200 transition-colors"
+                      className="bg-slate-800/90 hover:bg-slate-800 text-blue-400 p-2 rounded-xl border border-slate-700/80 transition-colors"
                       title="Download PDF"
                     >
-                      <Download className="w-4 h-4 text-brand-blue" />
+                      <Download className="w-4 h-4" />
                     </a>
                     <button
                       type="button"
                       onClick={() => handleSendEmail(q)}
                       disabled={sendingEmailId === q.id}
-                      className="bg-blue-50 hover:bg-blue-100 text-brand-blue font-bold text-xs p-2 rounded-lg transition-colors"
+                      className="bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-500/25 p-2 rounded-xl transition-colors"
                       title="Send quotation & PDF via automated server email"
                     >
                       <Mail className="w-4 h-4" />
@@ -737,7 +743,7 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
                       href={getGmailComposeUrl(q)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs p-2 rounded-lg transition-colors"
+                      className="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/25 p-2 rounded-xl transition-colors"
                       title="Open and send directly via Gmail Web"
                     >
                       <ExternalLink className="w-4 h-4" />
@@ -745,7 +751,7 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
                     <button
                       type="button"
                       onClick={() => copyForMessenger(q)}
-                      className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs p-2 rounded-lg transition-colors"
+                      className="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/25 p-2 rounded-xl transition-colors"
                       title="Copy formatted for Messenger / SMS"
                     >
                       <Copy className="w-4 h-4" />
@@ -753,7 +759,7 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
                     <button
                       type="button"
                       onClick={() => handleDeleteQuotation(q.id)}
-                      className="bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs p-2 rounded-lg transition-colors"
+                      className="bg-slate-800/90 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 border border-slate-700/80 p-2 rounded-xl transition-colors"
                       title="Delete quotation"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -769,66 +775,66 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
       {/* SUBTAB 2: DIRECT CUSTOMER INQUIRIES */}
       {subTab === 'INQUIRIES' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-            <div className="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center text-xs font-bold text-slate-700">
+          <div className="bg-[#0e1525] rounded-2xl border border-slate-800/90 overflow-hidden">
+            <div className="p-4 bg-slate-900/70 border-b border-slate-800 flex justify-between items-center text-xs font-bold text-slate-300">
               <span>Customer Inquiries from Contact Form & Hotline</span>
-              <span>Total: {inquiries.length}</span>
+              <span className="text-slate-400">Total: {inquiries.length}</span>
             </div>
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-800/80">
               {inquiries.map((inq) => (
-                <div key={inq.id} className="p-5 hover:bg-slate-50/60 transition-colors flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                  <div className="space-y-1.5 flex-1">
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-xs font-bold text-slate-500">#{inq.id}</span>
-                      <span className="font-extrabold text-sm text-slate-900">{inq.name}</span>
+                <div key={inq.id} className="p-5 hover:bg-slate-800/30 transition-colors flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                  <div className="space-y-2 flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-mono text-xs font-bold text-slate-400">#{inq.id}</span>
+                      <span className="font-bold text-sm text-white">{inq.name}</span>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase border ${
                           inq.status === 'PENDING'
-                            ? 'bg-amber-100 text-amber-800'
+                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                             : inq.status === 'QUOTED'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-emerald-100 text-emerald-800'
+                            ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                         }`}
                       >
                         {inq.status}
                       </span>
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-[11px] text-slate-500">
                         {new Date(inq.createdAt).toLocaleString()}
                       </span>
                     </div>
 
-                    <div className="text-xs text-slate-600 flex flex-wrap items-center gap-4">
-                      <span className="flex items-center gap-1">
-                        <Mail className="w-3.5 h-3.5 text-slate-400" /> {inq.email}
+                    <div className="text-xs text-slate-400 flex flex-wrap items-center gap-4">
+                      <span className="flex items-center gap-1.5">
+                        <Mail className="w-3.5 h-3.5 text-slate-500" /> {inq.email}
                       </span>
-                      <span className="flex items-center gap-1">
-                        <Phone className="w-3.5 h-3.5 text-slate-400" /> {inq.phone}
+                      <span className="flex items-center gap-1.5">
+                        <Phone className="w-3.5 h-3.5 text-slate-500" /> {inq.phone}
                       </span>
                       {inq.preferredVehicle && (
-                        <span className="flex items-center gap-1 font-semibold text-brand-blue">
+                        <span className="flex items-center gap-1.5 font-semibold text-blue-400">
                           <Car className="w-3.5 h-3.5" /> {inq.preferredVehicle}
                         </span>
                       )}
                     </div>
 
-                    <p className="text-xs text-slate-700 bg-slate-100/70 p-3 rounded-xl border border-slate-200/60 mt-2 font-normal leading-relaxed">
+                    <p className="text-xs text-slate-300 bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 leading-relaxed">
                       "{inq.message}"
                     </p>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row items-center gap-2 shrink-0">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => handleInquiryToQuotation(inq)}
-                      className="inline-flex items-center gap-1.5 bg-brand-blue hover:bg-blue-600 text-white font-bold text-xs py-2 px-3 rounded-xl shadow-sm transition-all"
+                      className="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-2 px-3.5 rounded-xl transition-all"
                     >
                       <Sparkles className="w-3.5 h-3.5" /> Create Quotation
                     </button>
                     <select
                       value={inq.status}
                       onChange={(e) => handleInquiryStatusChange(inq.id, e.target.value as any)}
-                      className="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 font-semibold focus:outline-none"
+                      className="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-200 font-semibold focus:outline-none focus:border-blue-500"
                     >
                       <option value="PENDING">Status: PENDING</option>
                       <option value="QUOTED">Status: QUOTED</option>
@@ -844,57 +850,59 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
 
       {/* SUBTAB 3: PRE-BUILT QUOTATION TEMPLATES */}
       {subTab === 'TEMPLATES' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {templates.map((tpl) => (
             <div
               key={tpl.type}
-              className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between hover:border-brand-blue/50 transition-all"
+              className="bg-[#0e1525] rounded-2xl border border-slate-800/90 p-6 flex flex-col justify-between hover:border-blue-500/40 transition-all"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-[10px] font-black uppercase tracking-wider bg-blue-50 text-brand-blue px-2 py-0.5 rounded">
+                  <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-500/15 text-blue-300 border border-blue-500/25 px-2.5 py-0.5 rounded-full">
                     {tpl.type} TEMPLATE
                   </span>
-                  <span className="text-xs font-bold text-slate-500">
+                  <span className="text-xs font-semibold text-slate-400">
                     {tpl.rentalType === 'WITH_DRIVER' ? 'With Driver' : 'Self-Drive'}
                   </span>
                 </div>
 
-                <h3 className="font-extrabold text-base text-slate-900 mb-1">{tpl.name}</h3>
-                <p className="text-xs text-slate-500 leading-relaxed mb-4">{tpl.description}</p>
+                <h3 className="font-bold text-base text-white mb-1">{tpl.name}</h3>
+                <p className="text-xs text-slate-400 leading-relaxed mb-4">{tpl.description}</p>
 
-                <div className="space-y-2 text-xs text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Default Car:</span>
-                    <span className="font-bold">{tpl.vehicleName}</span>
+                <div className="space-y-2 text-xs text-slate-300 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">Default Car</span>
+                    <span className="font-semibold text-white">{tpl.vehicleName}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Route:</span>
-                    <span className="font-semibold">{tpl.destinationName}</span>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">Route</span>
+                    <span className="font-semibold text-slate-200">{tpl.destinationName}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Duration:</span>
-                    <span className="font-semibold">{tpl.durationLabel}</span>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">Duration</span>
+                    <span className="font-semibold text-slate-200">{tpl.durationLabel}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Base Rate:</span>
-                    <span className="font-bold text-brand-blue">₱{tpl.baseRate.toLocaleString()}</span>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">Base Rate</span>
+                    <span className="font-bold text-emerald-400 tabular-nums">₱{tpl.baseRate.toLocaleString()}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Security Deposit:</span>
-                    <span className="font-semibold">{tpl.securityDeposit > 0 ? `₱${tpl.securityDeposit.toLocaleString()}` : '₱0 (None)'}</span>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">Security Deposit</span>
+                    <span className="font-semibold text-slate-200">
+                      {tpl.securityDeposit > 0 ? `₱${tpl.securityDeposit.toLocaleString()}` : '₱0 (None)'}
+                    </span>
                   </div>
                 </div>
               </div>
 
-              <div className="mt-5 pt-4 border-t border-slate-100">
+              <div className="mt-5 pt-4 border-t border-slate-800/80">
                 <button
                   type="button"
                   onClick={() => {
                     applyTemplate(tpl);
                     setBuilderOpen(true);
                   }}
-                  className="w-full inline-flex items-center justify-center gap-1.5 bg-brand-navy hover:bg-slate-800 text-white font-bold text-xs py-2.5 px-4 rounded-xl transition-all"
+                  className="w-full inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-2.5 px-4 rounded-xl transition-all"
                 >
                   <Plus className="w-3.5 h-3.5" /> Use This Template
                 </button>
@@ -906,7 +914,7 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
 
       {/* QUOTATION BUILDER MODAL */}
       {builderOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex flex-col justify-end sm:justify-center p-0 sm:p-4 sm:items-center">
+        <div className="fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-sm flex flex-col justify-end sm:justify-center p-0 sm:p-4 sm:items-center">
           <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-4xl w-full max-h-[95vh] sm:max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
             {/* Header (Sticky) */}
             <div className="p-4 sm:p-5 border-b border-slate-200 shrink-0 bg-white flex items-center justify-between">
@@ -1331,7 +1339,7 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
 
       {/* VIEW / PRINT / SHARE OFFICIAL QUOTATION MODAL */}
       {viewingQuotation && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex flex-col justify-end sm:justify-center p-0 sm:p-4 sm:items-center">
+        <div className="fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-sm flex flex-col justify-end sm:justify-center p-0 sm:p-4 sm:items-center">
           <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-3xl w-full max-h-[95vh] sm:max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
             {/* Pinned Modal Top Header */}
             <div className="p-4 sm:p-6 border-b border-slate-200 bg-white flex items-center justify-between shrink-0 print:hidden">
