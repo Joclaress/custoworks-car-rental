@@ -11,6 +11,7 @@ import {
   PanelLeftOpen,
   LogOut,
   ChevronRight,
+  HelpCircle,
 } from 'lucide-react';
 
 export type AdminTabId =
@@ -47,6 +48,7 @@ interface AdminShellProps {
   refreshing?: boolean;
   onAddVehicle: () => void;
   onOpenPhoneSimulator?: () => void;
+  onOpenGuide?: () => void;
   isEmbedMobile?: boolean;
   children: React.ReactNode;
 }
@@ -70,6 +72,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
   refreshing = false,
   onAddVehicle,
   onOpenPhoneSimulator,
+  onOpenGuide,
   isEmbedMobile = false,
   children,
 }) => {
@@ -366,6 +369,18 @@ export const AdminShell: React.FC<AdminShellProps> = ({
 
           {/* Right Quick Actions */}
           <div className="flex items-center gap-2 shrink-0">
+            {onOpenGuide && (
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                title="Open step-by-step instructions for this page"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-blue-300 hover:text-white bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 transition-colors"
+              >
+                <HelpCircle className="w-3.5 h-3.5 text-blue-400" />
+                <span>How-To Guide</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onRefresh}

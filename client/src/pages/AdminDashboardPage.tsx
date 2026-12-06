@@ -12,6 +12,11 @@ import { AdminSponsorsTab } from '../components/admin/AdminSponsorsTab';
 import { AdminDailyDispatchSchedule } from '../components/admin/AdminDailyDispatchSchedule';
 import { PartnerDispatchModal } from '../components/admin/PartnerDispatchModal';
 import { AdminShell, AdminNavItem, AdminTabId } from '../components/admin/AdminShell';
+import {
+  AdminGuideDrawer,
+  AdminTabQuickGuide,
+  AdminWorkflowStepper,
+} from '../components/admin/AdminGuideDrawer';
 import { formatPeso, formatDate } from '../lib/utils';
 import {
   LayoutDashboard,
@@ -64,6 +69,7 @@ export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<AdminTabId>('OVERVIEW');
   const [syncingData, setSyncingData] = useState<boolean>(false);
+  const [guideOpen, setGuideOpen] = useState<boolean>(false);
   // Phone Simulator Modal State
   const [phoneSimulatorOpen, setPhoneSimulatorOpen] = useState<boolean>(false);
   const [simulatorDevice, setSimulatorDevice] = useState<'IPHONE_15' | 'GALAXY_S24' | 'IPHONE_SE'>('IPHONE_15');
@@ -1275,11 +1281,42 @@ export const AdminDashboardPage: React.FC = () => {
         refreshing={syncingData}
         onAddVehicle={() => setAddVehicleModalOpen(true)}
         onOpenPhoneSimulator={() => setPhoneSimulatorOpen(true)}
+        onOpenGuide={() => setGuideOpen(true)}
         isEmbedMobile={isEmbedMobile}
       >
+        {/* Contextual Quick Step-by-Step Guide for current screen */}
+        <AdminTabQuickGuide activeTab={activeTab} onOpenFullGuide={() => setGuideOpen(true)} />
+
         {/* TAB 1: OVERVIEW METRICS */}
         {activeTab === 'OVERVIEW' && stats && (
           <div className="space-y-6 animate-fadeIn">
+            {/* Live 5-Step Booking Workflow Guide */}
+            <AdminWorkflowStepper
+              pendingPaymentsCount={stats.pendingPayments || 0}
+              reviewDocsCount={bookings.filter((b) => b.status === 'REQUIREMENTS_REVIEW').length}
+              readyForPickupCount={bookings.filter((b) => b.status === 'CONFIRMED').length}
+              ongoingCount={stats.ongoingRentals || 0}
+              overdueReturnsCount={
+                bookings.filter((b) => b.status === 'ONGOING' && new Date() >= new Date(b.returnAt)).length
+              }
+              onGoToPayments={() => {
+                setPaymentFilter('PENDING_VERIFICATION');
+                setActiveTab('PAYMENTS');
+              }}
+              onGoToRequirements={() => setActiveTab('REQUIREMENTS')}
+              onGoToReadyBookings={() => {
+                setBookingSubTab('ALL');
+                setBookingFilterStatus('CONFIRMED');
+                setActiveTab('BOOKINGS');
+              }}
+              onGoToOngoingBookings={() => {
+                setBookingSubTab('ALL');
+                setBookingFilterStatus('ONGOING');
+                setActiveTab('BOOKINGS');
+              }}
+              onOpenFullGuide={() => setGuideOpen(true)}
+            />
+
             {/* Top Executive KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
               {/* Card 1: Today's Dispatch */}
@@ -3223,6 +3260,14 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         )}
       </AdminShell>
+
+      {/* Interactive Step-by-Step Operations Playbook Drawer */}
+      <AdminGuideDrawer
+        open={guideOpen}
+        activeTab={activeTab}
+        onClose={() => setGuideOpen(false)}
+        onNavigateTab={(tab) => setActiveTab(tab)}
+      />
 
   {/* View Receipt Proof Modal / Lightbox */}
       {viewingReceiptPayment && (
