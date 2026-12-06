@@ -5,10 +5,10 @@ export default {
     extend: {
       colors: {
         brand: {
-          navy: '#0b1f4b',
-          'navy-dark': '#071433',
-          'navy-light': '#16326d',
-          blue: '#1d4ed8',
+          navy: '#0a1628',
+          'navy-dark': '#060e1b',
+          'navy-light': '#132645',
+          blue: '#2563eb',
           'blue-light': '#3b82f6',
           accent: '#0f172a',
         },
@@ -21,7 +21,11 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+      },
+      boxShadow: {
+        soft: '0 2px 12px -2px rgba(15, 23, 42, 0.06), 0 1px 4px -1px rgba(15, 23, 42, 0.04)',
+        elevated: '0 20px 40px -15px rgba(10, 22, 40, 0.14), 0 4px 12px -2px rgba(10, 22, 40, 0.06)',
       },
     },
   },

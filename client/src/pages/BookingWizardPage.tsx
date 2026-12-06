@@ -286,6 +286,25 @@ export const BookingWizardPage: React.FC = () => {
         const paramCategory = searchParams.get('category');
         const paramTransfer = searchParams.get('transfer') || searchParams.get('serviceType');
         const paramMode = searchParams.get('mode') || searchParams.get('service');
+        const paramPickupAt = searchParams.get('pickupAt');
+        const paramReturnAt = searchParams.get('returnAt');
+
+        if (paramPickupAt) {
+          const parsedPickup = new Date(paramPickupAt);
+          if (!Number.isNaN(parsedPickup.getTime())) {
+            setPickupAt(format(parsedPickup, "yyyy-MM-dd'T'HH:mm"));
+            if (paramReturnAt) {
+              const parsedReturn = new Date(paramReturnAt);
+              if (!Number.isNaN(parsedReturn.getTime()) && parsedReturn > parsedPickup) {
+                setReturnAt(format(parsedReturn, "yyyy-MM-dd'T'HH:mm"));
+              } else {
+                setReturnAt(format(addDays(parsedPickup, 1), "yyyy-MM-dd'T'HH:mm"));
+              }
+            } else {
+              setReturnAt(format(addDays(parsedPickup, 1), "yyyy-MM-dd'T'HH:mm"));
+            }
+          }
+        }
 
         if (paramMode === 'transfer' || paramTransfer) {
           setBookingMode('TRANSFER');
