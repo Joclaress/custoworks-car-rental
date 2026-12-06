@@ -27,8 +27,14 @@ export const VehiclesPage: React.FC = () => {
       if (category) q.set('category', category);
       if (transmission) q.set('transmission', transmission);
       if (rentalType) q.set('rentalType', rentalType);
-      if (pickupAt) q.set('availableFrom', pickupAt);
-      if (returnAt) q.set('availableTo', returnAt);
+      if (pickupAt && returnAt) {
+        const p = new Date(pickupAt);
+        const r = new Date(returnAt);
+        if (!Number.isNaN(p.getTime()) && !Number.isNaN(r.getTime()) && r > p) {
+          q.set('availableFrom', p.toISOString());
+          q.set('availableTo', r.toISOString());
+        }
+      }
 
       const res = await api.get<{ data: Vehicle[] }>(`/vehicles?${q.toString()}`);
       const sorted = (res.data || []).sort((a, b) => {
@@ -56,6 +62,7 @@ export const VehiclesPage: React.FC = () => {
   };
 
   const resetFilters = () => {
+    const hadOnlySearch = Boolean(search) && !category && !transmission && !rentalType && !pickupAt && !returnAt;
     setSearch('');
     setCategory('');
     setTransmission('');
@@ -63,6 +70,11 @@ export const VehiclesPage: React.FC = () => {
     setPickupAt('');
     setReturnAt('');
     setSearchParams({});
+    if (hadOnlySearch) {
+      setTimeout(() => {
+        api.get<{ data: Vehicle[] }>('/vehicles').then((res) => setVehicles(res.data || [])).catch(() => {});
+      }, 0);
+    }
   };
 
   return (
@@ -225,8 +237,8 @@ export const VehiclesPage: React.FC = () => {
                     <span className="text-[10px] text-slate-400">Pick-up</span>
                     <input
                       type="datetime-local"
-                      value={pickupAt ? pickupAt.slice(0, 16) : ''}
-                      onChange={(e) => setPickupAt(e.target.value ? new Date(e.target.value).toISOString() : '')}
+                      value={pickupAt}
+                      onChange={(e) => setPickupAt(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-300 rounded-lg p-1.5 text-xs focus:ring-2 focus:ring-brand-blue focus:outline-none"
                     />
                   </div>
@@ -234,8 +246,8 @@ export const VehiclesPage: React.FC = () => {
                     <span className="text-[10px] text-slate-400">Return</span>
                     <input
                       type="datetime-local"
-                      value={returnAt ? returnAt.slice(0, 16) : ''}
-                      onChange={(e) => setReturnAt(e.target.value ? new Date(e.target.value).toISOString() : '')}
+                      value={returnAt}
+                      onChange={(e) => setReturnAt(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-300 rounded-lg p-1.5 text-xs focus:ring-2 focus:ring-brand-blue focus:outline-none"
                     />
                   </div>

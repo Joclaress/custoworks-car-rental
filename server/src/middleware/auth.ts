@@ -41,6 +41,9 @@ async function resolveUser(token: string): Promise<AuthUser> {
   } catch {
     throw new AppError(401, 'Session expired or invalid token', 'TOKEN_INVALID');
   }
+  if (!payload || typeof payload.sub !== 'string' || !payload.sub) {
+    throw new AppError(401, 'Session expired or invalid token', 'TOKEN_INVALID');
+  }
   // Make sure the account still exists and is active (role changes take effect immediately).
   const user = await prisma.user.findFirst({
     where: { id: payload.sub, isActive: true, deletedAt: null },

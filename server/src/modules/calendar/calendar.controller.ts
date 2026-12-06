@@ -5,6 +5,13 @@ import { calendarState, vehicleSchedule } from '../../services/availability.serv
 import { rescheduleBooking } from '../../services/booking.service';
 import { audit } from '../../services/audit.service';
 import { notifyBooking } from '../../services/notification.service';
+import { invalidateCache } from '../../lib/cache';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const VALID_BOOKING_STATUSES = [
+  'DRAFT', 'PENDING_PAYMENT', 'PAYMENT_VERIFICATION', 'PENDING_REQUIREMENTS',
+  'REQUIREMENTS_REVIEW', 'CONFIRMED', 'ONGOING', 'COMPLETED', 'CANCELLED', 'REJECTED', 'EXPIRED',
+];
 
 export async function getVehiclePublicCalendar(req: Request, res: Response) {
   const vehicleId = String(req.params.vehicleId || 'all');
@@ -12,6 +19,9 @@ export async function getVehiclePublicCalendar(req: Request, res: Response) {
 
   const startDate = from ? new Date(String(from)) : new Date(Date.now() - 30 * 86_400_000);
   const endDate = to ? new Date(String(to)) : new Date(Date.now() + 90 * 86_400_000);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+    throw AppError.badRequest('Invalid from/to date query parameter');
+  }
 
   let targetVehicles: any[] = [];
   if (vehicleId === 'all') {
@@ -20,9 +30,10 @@ export async function getVehiclePublicCalendar(req: Request, res: Response) {
       select: { id: true, name: true, model: true, plateNumber: true, category: true, status: true },
     });
   } else {
-    const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId } });
+    if (!UUID_RE.test(vehicleId)) throw AppError.notFound('Vehicle not found');
+    const vehicle = await prisma.vehicle.findFirst({ where: { id: vehicleId, deletedAt: null, isPublished: true } });
     targetVehicles = vehicle?.model
-      ? await prisma.vehicle.findMany({ where: { model: vehicle.model, deletedAt: null } })
+      ? await prisma.vehicle.findMany({ where: { model: vehicle.model, deletedAt: null, isPublished: true } })
       : vehicle
       ? [vehicle]
       : [];
@@ -53,15 +64,23 @@ export async function getAdminCalendarEvents(req: Request, res: Response) {
 
   const startDate = from ? new Date(String(from)) : new Date(Date.now() - 30 * 86_400_000);
   const endDate = to ? new Date(String(to)) : new Date(Date.now() + 90 * 86_400_000);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+    throw AppError.badRequest('Invalid from/to date query parameter');
+  }
 
   const bookingWhere: any = {
     pickupAt: { lt: endDate },
     returnAt: { gt: startDate },
   };
 
-  if (vehicleId) bookingWhere.vehicleId = String(vehicleId);
+  if (vehicleId) {
+    if (!UUID_RE.test(String(vehicleId))) throw AppError.badRequest('Invalid vehicleId');
+    bookingWhere.vehicleId = String(vehicleId);
+  }
   if (status) {
-    bookingWhere.status = String(status);
+    const s = String(status);
+    if (!VALID_BOOKING_STATUSES.includes(s)) throw AppError.badRequest(`Invalid booking status: ${s}`);
+    bookingWhere.status = s;
   } else {
     bookingWhere.status = { notIn: ['CANCELLED', 'REJECTED', 'EXPIRED'] };
   }
@@ -102,6 +121,7 @@ export async function getAdminCalendarEvents(req: Request, res: Response) {
     return {
       id: `booking-${b.id}`,
       bookingId: b.id,
+      state,
       title: `${b.vehicle.name} - ${b.customerName} (${b.reference})`,
       start: b.pickupAt,
       end: b.returnAt,
@@ -129,6 +149,7 @@ export async function getAdminCalendarEvents(req: Request, res: Response) {
   const blockEvents = blocks.map((bl) => ({
     id: `block-${bl.id}`,
     blockId: bl.id,
+    state: 'MAINTENANCE',
     title: `[${bl.type}] ${bl.vehicle.name} - ${bl.reason || 'Unavailable'}`,
     start: bl.startAt,
     end: bl.endAt,
@@ -155,19 +176,21 @@ export async function getAdminCalendarEvents(req: Request, res: Response) {
 }
 
 export async function createMaintenanceBlock(req: Request, res: Response) {
-  const { vehicleId, type = 'MAINTENANCE', startAt, endAt, reason } = req.body;
+  const { vehicleId, type = 'MAINTENANCE', startAt, endAt, reason } = req.body || {};
   if (!vehicleId || !startAt || !endAt) {
     throw AppError.badRequest('vehicleId, startAt, and endAt are required');
   }
 
   const start = new Date(startAt);
   const end = new Date(endAt);
-  if (!(end > start)) throw AppError.badRequest('endAt must be after startAt');
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || !(end > start)) {
+    throw AppError.badRequest('endAt must be a valid date after startAt');
+  }
 
   const clash = await prisma.booking.findFirst({
     where: {
       vehicleId,
-      status: { in: ['CONFIRMED', 'ONGOING', 'REQUIREMENTS_REVIEW', 'PAYMENT_VERIFICATION'] },
+      status: { in: ['CONFIRMED', 'ONGOING', 'REQUIREMENTS_REVIEW', 'PAYMENT_VERIFICATION', 'PENDING_PAYMENT', 'PENDING_REQUIREMENTS'] },
       pickupAt: { lt: end },
       returnAt: { gt: start },
     },
@@ -188,6 +211,7 @@ export async function createMaintenanceBlock(req: Request, res: Response) {
     include: { vehicle: true },
   });
 
+  invalidateCache();
   await audit({ actorId: req.user!.id, action: 'availability.block_created', entityType: 'vehicle_availability', entityId: block.id, req });
   res.status(201).json({ block });
 }
@@ -202,12 +226,13 @@ export async function deleteMaintenanceBlock(req: Request, res: Response) {
     data: { deletedAt: new Date() },
   });
 
+  invalidateCache();
   await audit({ actorId: req.user!.id, action: 'availability.block_deleted', entityType: 'vehicle_availability', entityId: id, req });
   res.json({ ok: true });
 }
 
 export async function adminDragReschedule(req: Request, res: Response) {
-  const { bookingId, pickupAt, returnAt } = req.body;
+  const { bookingId, pickupAt, returnAt } = req.body || {};
   if (!bookingId || !pickupAt || !returnAt) {
     throw AppError.badRequest('bookingId, pickupAt, and returnAt are required');
   }
@@ -215,6 +240,8 @@ export async function adminDragReschedule(req: Request, res: Response) {
   const result = await rescheduleBooking(req.user!.id, bookingId, new Date(pickupAt), new Date(returnAt), {
     reprice: false,
   });
+
+  invalidateCache();
 
   await audit({
     actorId: req.user!.id,

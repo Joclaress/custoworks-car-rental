@@ -75,7 +75,7 @@ export const AdminUsersTab: React.FC = () => {
       setUsers(res.users);
     } catch (err: any) {
       console.error('Failed to fetch admin users:', err);
-      setToastError(err?.response?.data?.error || 'Failed to load user accounts.');
+      setToastError(err?.message || 'Failed to load user accounts.');
     } finally {
       setLoading(false);
     }
@@ -105,7 +105,7 @@ export const AdminUsersTab: React.FC = () => {
       fetchUsers();
     } catch (err: any) {
       console.error('Failed to create admin user:', err);
-      setToastError(err?.response?.data?.error || 'Failed to create user account.');
+      setToastError(err?.message || 'Failed to create user account.');
     } finally {
       setActionLoading(false);
     }
@@ -147,7 +147,7 @@ export const AdminUsersTab: React.FC = () => {
       fetchUsers();
     } catch (err: any) {
       console.error('Failed to update user:', err);
-      setToastError(err?.response?.data?.error || 'Failed to update user account.');
+      setToastError(err?.message || 'Failed to update user account.');
     } finally {
       setActionLoading(false);
     }
@@ -166,7 +166,7 @@ export const AdminUsersTab: React.FC = () => {
       fetchUsers();
     } catch (err: any) {
       console.error('Failed to delete user:', err);
-      setToastError(err?.response?.data?.error || 'Failed to delete user account.');
+      setToastError(err?.message || 'Failed to delete user account.');
     } finally {
       setActionLoading(false);
     }

@@ -30,7 +30,7 @@ const partnerApplySchema = z.object({
 });
 
 const updateStatusSchema = z.object({
-  status: z.enum(['PENDING', 'CONTACTED', 'APPROVED', 'REJECTED']),
+  status: z.enum(['PENDING', 'CONTACTED', 'APPROVED', 'REJECTED']).optional(),
   notes: z.string().optional().nullable(),
   partnerSharePercent: z.coerce.number().min(0).max(100).optional(),
   custoworksFeePercent: z.coerce.number().min(0).max(100).optional(),
@@ -173,7 +173,7 @@ partnerRoutes.patch('/applications/:id/status', authenticate, requireStaff, asyn
   const updated = await prisma.partnerApplication.update({
     where: { id },
     data: {
-      status: data.status,
+      status: data.status ?? existing.status,
       notes: data.notes !== undefined ? data.notes : existing.notes,
       partnerSharePercent: data.partnerSharePercent !== undefined ? data.partnerSharePercent : existing.partnerSharePercent,
       custoworksFeePercent: data.custoworksFeePercent !== undefined ? data.custoworksFeePercent : existing.custoworksFeePercent,

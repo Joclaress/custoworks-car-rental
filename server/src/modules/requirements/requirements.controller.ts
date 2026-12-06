@@ -7,7 +7,7 @@ import { audit } from '../../services/audit.service';
 import { notifyAdmin, notifyBooking } from '../../services/notification.service';
 import { reviewRequirement, uploadRequirementDocument } from '../../services/requirement.service';
 import { verifyDocumentLegitimacy } from '../../services/ai-verification.service';
-import { requirementTypeSchema, reviewRequirementSchema } from './requirements.schema';
+import { requirementTypeSchema, reviewRequirementSchema, updateRequirementTypeSchema } from './requirements.schema';
 
 export async function uploadDocument(req: Request, res: Response) {
   const bookingId = String(req.params.bookingId);
@@ -139,7 +139,7 @@ export async function createRequirementType(req: Request, res: Response) {
 
 export async function updateRequirementType(req: Request, res: Response) {
   const id = String(req.params.id);
-  const data = parse(requirementTypeSchema.partial(), req.body);
+  const data = parse(updateRequirementTypeSchema, req.body);
   const type = await prisma.requirementType.update({ where: { id }, data });
   await audit({ actorId: req.user!.id, action: 'requirement_type.update', entityType: 'requirement_type', entityId: id, req });
   res.json({ type });

@@ -38,6 +38,7 @@ interface CalendarEvent {
   extendedProps?: {
     type?: string;
     status?: string;
+    state?: string;
     vehicleName?: string;
     model?: string;
     plateNumber?: string;
@@ -146,13 +147,24 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
   const getDayDetails = (date: Date): DayDetails => {
     const dayStart = startOfDay(date);
 
-    // Active events covering this day (inclusive of start and end date, and ongoing rentals on today)
+    // Active events covering this day (exclude COMPLETED/RETURNED/CANCELLED so returned cars are free)
     const activeEventsForDay = events.filter((ev) => {
+      const evState = ev.state || ev.extendedProps?.state;
+      const evStatus = ev.extendedProps?.status;
+      if (
+        evState === 'RETURNED' ||
+        evStatus === 'COMPLETED' ||
+        evStatus === 'CANCELLED' ||
+        evStatus === 'REJECTED' ||
+        evStatus === 'EXPIRED'
+      ) {
+        return false;
+      }
       const s = startOfDay(new Date(ev.start));
       const e = startOfDay(new Date(ev.end));
       if (dayStart >= s && dayStart <= e) return true;
       // If date is today and rental is ONGOING (car in customer possession), it is actively out
-      if (isToday(date) && (ev.extendedProps?.status === 'ONGOING' || ev.state === 'ONGOING')) {
+      if (isToday(date) && (evStatus === 'ONGOING' || evState === 'ONGOING')) {
         return true;
       }
       return false;
@@ -254,8 +266,10 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
 
     const sourceVehicles = vehicles.length > 0 ? vehicles : fallbackFleet;
 
-    // Distinct models in fleet
-    const distinctModelNames = ['Vios 2025', 'Mirage G4', 'Xpander', 'Innova', 'NV350 Van'];
+    // Distinct models in fleet (always include base models plus any newly added vehicles)
+    const baseModels = ['Vios 2025', 'Mirage G4', 'Xpander', 'Innova', 'NV350 Van'];
+    const dynamicModels = sourceVehicles.map((v) => getModelKey(v.model, v.name)).filter(Boolean);
+    const distinctModelNames = Array.from(new Set([...baseModels, ...dynamicModels]));
 
     const modelMap = new Map<
       string,
@@ -291,8 +305,9 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
         (v) => getModelKey(v.model, v.name) === shortName && (v.status === 'MAINTENANCE' || v.status === 'UNAVAILABLE')
       );
 
-      const bookedCount = modelEvents.filter((ev) => ev.state !== 'MAINTENANCE').length;
-      const maintCount = modelEvents.filter((ev) => ev.state === 'MAINTENANCE').length + permBlocked.length;
+      const isMaint = (ev: any) => (ev.state || ev.extendedProps?.state) === 'MAINTENANCE' || ev.extendedProps?.type === 'BLOCK';
+      const bookedCount = modelEvents.filter((ev) => !isMaint(ev)).length;
+      const maintCount = modelEvents.filter((ev) => isMaint(ev)).length + permBlocked.length;
       const totalBlocked = Math.min(vFleet, bookedCount + maintCount);
       const available = Math.max(0, vFleet - totalBlocked);
 
@@ -356,7 +371,7 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
 
     if (!readOnly && onSelectRange) {
       const details = getDayDetails(date);
-      if (details.totalAvailable === 0 && details.state === 'RESERVED') return;
+      if (details.totalAvailable === 0 && (details.state === 'RESERVED' || details.state === 'MAINTENANCE')) return;
 
       if (singleDayMode) {
         setSelectionStart(date);
@@ -369,16 +384,8 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
         return;
       }
 
-      // If a valid pickup date is already set, and user clicks any date after it (e.g. 3 days later)
-      const currentStart = selectionStart || validPickup;
-      if (currentStart && isAfter(date, currentStart)) {
-        onSelectRange(currentStart, date);
-        setRangeStep('START');
-        return;
-      }
-
       if (rangeStep === 'START' || !selectionStart) {
-        // Step 1: Pick-up date clicked
+        // Step 1: Pick-up date clicked (starts a fresh selection)
         setSelectionStart(date);
         setRangeStep('END');
         onSelectRange(date, addDays(date, 1));

@@ -7,12 +7,15 @@ const API_BASE = (
 
 const CACHE_VERSION = 'v6_rates_1500_permanent';
 try {
-  const keys = Object.keys(sessionStorage).filter((k) => k.startsWith('cw_cache_'));
-  keys.forEach((k) => sessionStorage.removeItem(k));
-  sessionStorage.setItem('cw_cache_version', CACHE_VERSION);
-  // Also clear any persisted client caches
-  localStorage.removeItem('cw_vehicles_cache');
-  localStorage.removeItem('cw_rates_cache');
+  if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('cw_cache_version') !== CACHE_VERSION) {
+    const keys = Object.keys(sessionStorage).filter((k) => k.startsWith('cw_cache_'));
+    keys.forEach((k) => sessionStorage.removeItem(k));
+    sessionStorage.setItem('cw_cache_version', CACHE_VERSION);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('cw_vehicles_cache');
+      localStorage.removeItem('cw_rates_cache');
+    }
+  }
 } catch {}
 
 interface CacheItem {
@@ -85,11 +88,12 @@ class ApiService {
   private accessToken: string | null = null;
 
   constructor() {
-    this.accessToken = localStorage.getItem('cw_access_token');
+    this.accessToken = typeof localStorage !== 'undefined' ? localStorage.getItem('cw_access_token') : null;
   }
 
   setToken(token: string | null) {
     this.accessToken = token;
+    if (typeof localStorage === 'undefined') return;
     if (token) {
       localStorage.setItem('cw_access_token', token);
     } else {
@@ -202,6 +206,10 @@ class ApiService {
     const contentType = response.headers.get('Content-Type');
     if (contentType && contentType.includes('application/pdf')) {
       return (await response.blob()) as unknown as T;
+    }
+
+    if (response.status === 204 || response.headers.get('Content-Length') === '0') {
+      return undefined as unknown as T;
     }
 
     return response.json();

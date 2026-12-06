@@ -39,6 +39,8 @@ app.use(
       if (!origin) return callback(null, true);
       if (
         origin === env.CLIENT_URL ||
+        origin === 'https://custoworkscarrental.online' ||
+        origin === 'https://www.custoworkscarrental.online' ||
         origin.endsWith('.vercel.app') ||
         origin.endsWith('.onrender.com') ||
         origin.includes('localhost') ||
@@ -46,7 +48,7 @@ app.use(
       ) {
         return callback(null, true);
       }
-      return callback(null, true);
+      return callback(null, false);
     },
     credentials: true,
   })
@@ -76,7 +78,7 @@ app.get('/api/health', async (_req, res) => {
   res.status(isHealthy ? 200 : 503).json({
     status: isHealthy ? 'ok' : 'database_disconnected',
     database: dbStatus,
-    dbError,
+    ...(isProd ? {} : { dbError }),
     service: 'Custoworks Car Rental API',
     timestamp: new Date().toISOString(),
   });

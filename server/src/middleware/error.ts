@@ -13,21 +13,25 @@ export function parse<T>(schema: ZodType<T>, data: unknown): T {
     const first = issues[0];
     let specificMessage = 'Validation failed';
     if (first) {
-      const isPhone = first.path.toLowerCase().includes('phone');
-      const isEmail = first.path.toLowerCase().includes('email');
-      const isName = first.path.toLowerCase().includes('name');
-      const isAddress = first.path.toLowerCase().includes('address');
+      const pathLower = first.path.toLowerCase();
+      const leaf = pathLower.split('.').pop() || '';
+      const isPhone = leaf === 'phone' || leaf === 'customerphone';
+      const isEmail = leaf === 'email' || leaf === 'customeremail';
+      const isFullName = leaf === 'fullname' || leaf === 'customername';
+      const isAddress = leaf === 'address' || leaf === 'customeraddress' || leaf === 'deliveryaddress';
 
       if (isPhone) {
         specificMessage = 'Philippine mobile number is incorrect (must be 11 digits starting with 09, e.g. 09953827972)';
       } else if (isEmail) {
         specificMessage = `Email address is invalid: ${first.message}`;
-      } else if (isName) {
+      } else if (isFullName) {
         specificMessage = `Full name is required: ${first.message}`;
       } else if (isAddress) {
         specificMessage = `Address is required: ${first.message}`;
-      } else {
+      } else if (first.path) {
         specificMessage = `${first.path}: ${first.message}`;
+      } else {
+        specificMessage = first.message;
       }
     }
     throw AppError.unprocessable(specificMessage, issues);
@@ -62,6 +66,11 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     status = 400;
     const msg = err.code === 'LIMIT_FILE_SIZE' ? 'File is too large' : err.message;
     body = { error: { code: 'UPLOAD_ERROR', message: msg } };
+  } else if (isOverlapViolation(err)) {
+    status = 409;
+    body = {
+      error: { code: 'VEHICLE_UNAVAILABLE', message: 'The vehicle is no longer available for the selected schedule.' },
+    };
   } else if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === 'P2002') {
       status = 409;
@@ -72,15 +81,16 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     } else if (err.code === 'P2003') {
       status = 409;
       body = { error: { code: 'IN_USE', message: 'This record is referenced by other records' } };
+    } else if (err.code === 'P2023') {
+      status = 400;
+      body = { error: { code: 'INVALID_ID', message: 'Invalid resource identifier format' } };
     }
-  } else if (isOverlapViolation(err)) {
-    status = 409;
-    body = {
-      error: { code: 'VEHICLE_UNAVAILABLE', message: 'The vehicle is no longer available for the selected schedule.' },
-    };
   } else if (err && typeof err === 'object' && 'type' in err && (err as { type: string }).type === 'entity.parse.failed') {
     status = 400;
     body = { error: { code: 'BAD_JSON', message: 'Malformed JSON body' } };
+  } else if (err && typeof err === 'object' && 'type' in err && (err as { type: string }).type === 'entity.too.large') {
+    status = 413;
+    body = { error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request payload is too large' } };
   }
 
   if (status >= 500) console.error('[error]', req.method, req.originalUrl, err);

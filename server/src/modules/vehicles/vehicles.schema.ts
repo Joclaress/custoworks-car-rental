@@ -12,7 +12,7 @@ export const vehicleFilterSchema = z.object({
   pageSize: z.coerce.number().min(1).max(100).default(20),
 });
 
-export const createVehicleSchema = z.object({
+const baseVehicleShape = {
   name: z.string().trim().min(2).max(100),
   category: z.nativeEnum(VehicleCategory),
   make: z.string().trim().min(1).max(50),
@@ -24,14 +24,25 @@ export const createVehicleSchema = z.object({
   color: z.string().trim().max(30).optional().nullable(),
   plateNumber: z.string().trim().max(20).optional().nullable(),
   description: z.string().trim().max(2000).optional().nullable(),
-  features: z.array(z.string().trim()).default([]),
-  allowSelfDrive: z.boolean().default(true),
-  allowWithDriver: z.boolean().default(true),
-  status: z.nativeEnum(VehicleStatus).default(VehicleStatus.AVAILABLE),
-  isPublished: z.boolean().default(true),
-  isFeatured: z.boolean().default(false),
-  sortOrder: z.coerce.number().int().default(0),
+  features: z.array(z.string().trim()),
+  allowSelfDrive: z.boolean(),
+  allowWithDriver: z.boolean(),
+  status: z.nativeEnum(VehicleStatus),
+  isPublished: z.boolean(),
+  isFeatured: z.boolean(),
+  sortOrder: z.coerce.number().int(),
+};
+
+export const createVehicleSchema = z.object({
+  ...baseVehicleShape,
+  features: baseVehicleShape.features.default([]),
+  allowSelfDrive: baseVehicleShape.allowSelfDrive.default(true),
+  allowWithDriver: baseVehicleShape.allowWithDriver.default(true),
+  status: baseVehicleShape.status.default(VehicleStatus.AVAILABLE),
+  isPublished: baseVehicleShape.isPublished.default(true),
+  isFeatured: baseVehicleShape.isFeatured.default(false),
+  sortOrder: baseVehicleShape.sortOrder.default(0),
 });
 
-export const updateVehicleSchema = createVehicleSchema.partial();
+export const updateVehicleSchema = z.object(baseVehicleShape).partial();
 

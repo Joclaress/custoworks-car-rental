@@ -344,7 +344,25 @@ export const BookingWizardPage: React.FC = () => {
         .get<{ booking: any }>(`/bookings/track/${refParam}`)
         .then((res) => {
           if (res.booking) {
-            setCreatedBooking(res.booking);
+            const b = res.booking;
+            setCreatedBooking(b);
+            if (b.vehicleId) setSelectedVehicleId(b.vehicleId);
+            if (b.destinationId) setSelectedDestinationId(b.destinationId);
+            if (b.rentalType === 'SELF_DRIVE' || b.rentalType === 'WITH_DRIVER') setSelectedRentalType(b.rentalType);
+            if (b.pickupAt) {
+              const p = new Date(b.pickupAt);
+              if (!Number.isNaN(p.getTime())) setPickupAt(format(p, "yyyy-MM-dd'T'HH:mm"));
+            }
+            if (b.returnAt) {
+              const r = new Date(b.returnAt);
+              if (!Number.isNaN(r.getTime())) setReturnAt(format(r, "yyyy-MM-dd'T'HH:mm"));
+            }
+            if (b.customerName) setCustomerName(b.customerName);
+            if (b.customerEmail) setCustomerEmail(b.customerEmail);
+            if (b.customerPhone) setCustomerPhone(b.customerPhone);
+            if (b.customerAddress) setCustomerAddress(b.customerAddress);
+            if (b.deliveryAddress) setDeliveryAddress(b.deliveryAddress);
+            if (b.pickupMethod === 'OFFICE' || b.pickupMethod === 'DELIVERY') setPickupMethod(b.pickupMethod);
             setStep(3); // Takes directly to payment & confirm hold
           }
         })
@@ -358,9 +376,9 @@ export const BookingWizardPage: React.FC = () => {
             api
               .get<{ booking: any }>(`/bookings/track/${parsed.reference}`)
               .then((res) => {
-                if (res.booking) setCreatedBooking(res.booking);
+                if (res.booking && res.booking.status === 'DRAFT') setCreatedBooking(res.booking);
               })
-              .catch(() => setCreatedBooking(parsed));
+              .catch(() => {});
           }
         }
       } catch (e) {
@@ -405,12 +423,15 @@ export const BookingWizardPage: React.FC = () => {
       if (nagaCity) setSelectedDestinationId(nagaCity.id);
     }
 
-    const todayTrip = new Date();
-    todayTrip.setHours(9, 0, 0, 0);
-    const todayDrop = new Date(todayTrip);
-    todayDrop.setHours(21, 0, 0, 0);
-    setPickupAt(format(todayTrip, "yyyy-MM-dd'T'HH:mm"));
-    setReturnAt(format(todayDrop, "yyyy-MM-dd'T'HH:mm"));
+    const now = new Date();
+    const minFuture = new Date(now.getTime() + 60 * 60_000);
+    minFuture.setMinutes(0, 0, 0);
+    const defaultNineAm = new Date();
+    defaultNineAm.setHours(9, 0, 0, 0);
+    const tripStart = minFuture > defaultNineAm ? minFuture : defaultNineAm;
+    const tripEnd = new Date(tripStart.getTime() + 12 * 60 * 60_000);
+    setPickupAt(format(tripStart, "yyyy-MM-dd'T'HH:mm"));
+    setReturnAt(format(tripEnd, "yyyy-MM-dd'T'HH:mm"));
 
     // Advance directly to Step 2 (Renter Details)
     setStep(2);
@@ -571,7 +592,7 @@ export const BookingWizardPage: React.FC = () => {
           ...res.quote,
           rentalFee: transferData.price,
           totalAmount: transferData.price,
-          balanceDue: Math.max(0, transferData.price - res.quote.reservationFee),
+          balanceDue: transferData.price,
         };
       }
       setQuote(finalQuote);
@@ -593,6 +614,8 @@ export const BookingWizardPage: React.FC = () => {
     deliveryZoneId,
     surchargeIds,
     promoCode,
+    bookingMode,
+    transferData,
   ]);
 
   const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId);
@@ -651,91 +674,68 @@ export const BookingWizardPage: React.FC = () => {
       setError('Please resolve the highlighted field errors below to proceed.');
       return;
     }
+
+    const effectivePickupMethod = isTransfer ? 'DELIVERY' : pickupMethod;
+    const finalDeliveryAddress =
+      isTransfer
+        ? (deliveryAddress.trim() || (flightNumber ? `Airport Meetup - Flight ${flightNumber}` : 'Airport / Transfer Meetup'))
+        : effectivePickupMethod === 'DELIVERY'
+        ? deliveryAddress.trim()
+        : null;
+
+    if (effectivePickupMethod === 'DELIVERY' && !finalDeliveryAddress) {
+      setError('Please enter your delivery address or meetup location.');
+      return;
+    }
+
     setError(null);
     setSubmitting(true);
 
     const finalPurpose = flightNumber
       ? `${purpose || 'Airport Transfer'} (Flight: ${flightNumber}${passengerSignName ? `, Signboard: ${passengerSignName}` : ''})`
       : purpose;
-    const finalDeliveryAddress =
-      isTransfer
-        ? deliveryAddress || (flightNumber ? `Airport Meetup - Flight ${flightNumber}` : null)
-        : pickupMethod === 'DELIVERY'
-        ? deliveryAddress
-        : null;
+
+    const draftPayload = {
+      vehicleId: selectedVehicleId,
+      destinationId: selectedDestinationId,
+      rentalType: selectedRentalType,
+      pickupAt: new Date(pickupAt).toISOString(),
+      returnAt: new Date(returnAt).toISOString(),
+      pickupMethod: effectivePickupMethod,
+      deliveryZoneId: (!isTransfer && effectivePickupMethod === 'DELIVERY') ? (deliveryZoneId || null) : null,
+      deliveryAddress: finalDeliveryAddress,
+      surchargeIds,
+      promoCode: promoCode || null,
+      customer: {
+        customerName: customerName.trim(),
+        customerEmail: customerEmail.trim(),
+        customerPhone: customerPhone.trim(),
+        customerAddress: customerAddress.trim() || 'Naga City / Bicol Region',
+        emergencyContactName: emergencyName.trim() || null,
+        emergencyContactPhone: emergencyPhone.trim() || null,
+        purpose: finalPurpose || 'Personal Travel',
+      },
+    };
 
     try {
-      if (!createdBooking || createdBooking.status !== 'DRAFT') {
-        const res = await api.post<{ booking: any }>('/bookings/draft', {
-          vehicleId: selectedVehicleId,
-          destinationId: selectedDestinationId,
-          rentalType: selectedRentalType,
-          pickupAt: new Date(pickupAt).toISOString(),
-          returnAt: new Date(returnAt).toISOString(),
-          pickupMethod: isTransfer ? 'DELIVERY' : pickupMethod,
-          deliveryZoneId: (!isTransfer && pickupMethod === 'DELIVERY') ? deliveryZoneId : null,
-          deliveryAddress: finalDeliveryAddress,
-          surchargeIds,
-          promoCode: promoCode || null,
-          customer: {
-            customerName,
-            customerEmail,
-            customerPhone,
-            customerAddress: customerAddress || 'Naga City / Bicol Region',
-            emergencyContactName: emergencyName || null,
-            emergencyContactPhone: emergencyPhone || null,
-            purpose: finalPurpose,
-          },
-        });
+      const canReuseDraft =
+        createdBooking &&
+        createdBooking.status === 'DRAFT' &&
+        createdBooking.vehicleId === selectedVehicleId;
+
+      if (!canReuseDraft) {
+        const res = await api.post<{ booking: any }>('/bookings/draft', draftPayload);
         setCreatedBooking(res.booking);
       } else {
-        const res = await api.patch<{ booking: any }>(`/bookings/${createdBooking.id}/draft`, {
-          destinationId: selectedDestinationId,
-          rentalType: selectedRentalType,
-          pickupAt: new Date(pickupAt).toISOString(),
-          returnAt: new Date(returnAt).toISOString(),
-          pickupMethod: isTransfer ? 'DELIVERY' : pickupMethod,
-          deliveryZoneId: (!isTransfer && pickupMethod === 'DELIVERY') ? deliveryZoneId : null,
-          deliveryAddress: finalDeliveryAddress,
-          surchargeIds,
-          promoCode: promoCode || null,
-          customer: {
-            customerName,
-            customerEmail,
-            customerPhone,
-            customerAddress: customerAddress || 'Naga City / Bicol Region',
-            emergencyContactName: emergencyName || null,
-            emergencyContactPhone: emergencyPhone || null,
-            purpose: finalPurpose,
-          },
-        });
+        const { vehicleId: _ignoredVeh, ...patchPayload } = draftPayload;
+        const res = await api.patch<{ booking: any }>(`/bookings/${createdBooking.id}/draft`, patchPayload);
         setCreatedBooking(res.booking);
       }
       setStep(3);
     } catch (err: any) {
       if (err?.message?.includes('Only draft bookings can be edited') || err?.message?.includes('NOT_EDITABLE')) {
         try {
-          const res = await api.post<{ booking: any }>('/bookings/draft', {
-            vehicleId: selectedVehicleId,
-            destinationId: selectedDestinationId,
-            rentalType: selectedRentalType,
-            pickupAt: new Date(pickupAt).toISOString(),
-            returnAt: new Date(returnAt).toISOString(),
-            pickupMethod,
-            deliveryZoneId: pickupMethod === 'DELIVERY' ? deliveryZoneId : null,
-            deliveryAddress: finalDeliveryAddress,
-            surchargeIds,
-            promoCode: promoCode || null,
-            customer: {
-              customerName,
-              customerEmail,
-              customerPhone,
-              customerAddress: customerAddress || 'Naga City / Bicol Region',
-              emergencyContactName: emergencyName || null,
-              emergencyContactPhone: emergencyPhone || null,
-              purpose: finalPurpose,
-            },
-          });
+          const res = await api.post<{ booking: any }>('/bookings/draft', draftPayload);
           setCreatedBooking(res.booking);
           setError(null);
           setStep(3);
@@ -793,26 +793,35 @@ export const BookingWizardPage: React.FC = () => {
   // STEP 3 -> 4: Submit Payment & Finish Booking
   const handleUploadPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedPaymentMethodId || !paymentRefNumber || !paymentReceiptFile) {
+    if (!createdBooking?.id) {
+      setError('No active reservation found. Please go back to Step 2 and save your details first.');
+      return;
+    }
+    const effectivePaymentMethodId = selectedPaymentMethodId || paymentMethods[0]?.id || '';
+    if (!effectivePaymentMethodId || !paymentRefNumber.trim() || !paymentReceiptFile) {
       setError('Please select a payment method, enter the reference number, and attach your screenshot receipt.');
       return;
     }
     setError(null);
     setSubmitting(true);
     try {
-      // 1. Submit draft to mark it ready
-      try {
-        if (createdBooking?.id) {
-          await api.post(`/bookings/${createdBooking.id}/submit`);
+      // 1. Submit draft to transition DRAFT -> PENDING_PAYMENT if still in DRAFT
+      if (createdBooking.status === 'DRAFT') {
+        try {
+          const subRes = await api.post<{ booking: any }>(`/bookings/${createdBooking.id}/submit`);
+          if (subRes?.booking) setCreatedBooking(subRes.booking);
+        } catch (submitErr: any) {
+          const msg = String(submitErr?.message || '');
+          if (!msg.toLowerCase().includes('already been submitted')) {
+            throw submitErr;
+          }
         }
-      } catch (submitErr) {
-        // may already be submitted, proceed
       }
 
       // 2. Upload payment receipt
       const formData = new FormData();
-      formData.append('paymentMethodId', selectedPaymentMethodId);
-      formData.append('referenceNumber', paymentRefNumber);
+      formData.append('paymentMethodId', effectivePaymentMethodId);
+      formData.append('referenceNumber', paymentRefNumber.trim());
       formData.append('file', paymentReceiptFile);
 
       await api.post(`/payments/reservation/${createdBooking.id}`, formData);
@@ -844,7 +853,10 @@ export const BookingWizardPage: React.FC = () => {
     );
   }
 
-  const daysDifference = Math.max(1, differenceInCalendarDays(new Date(returnAt), new Date(pickupAt)));
+  const parsedPickup = new Date(pickupAt);
+  const parsedReturn = new Date(returnAt);
+  const datesValid = !Number.isNaN(parsedPickup.getTime()) && !Number.isNaN(parsedReturn.getTime());
+  const daysDifference = datesValid ? Math.max(1, differenceInCalendarDays(parsedReturn, parsedPickup)) : 1;
 
   return (
     <div className="min-h-screen bg-slate-50 py-4 sm:py-8 lg:py-10">
@@ -932,7 +944,10 @@ export const BookingWizardPage: React.FC = () => {
             <div className="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200 max-w-md mx-auto shadow-inner">
               <button
                 type="button"
-                onClick={() => setBookingMode('RENTAL')}
+                onClick={() => {
+                  setBookingMode('RENTAL');
+                  setTransferData(null);
+                }}
                 className={`flex-1 py-2.5 px-3 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all ${
                   bookingMode === 'RENTAL'
                     ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80 ring-1 ring-slate-200'
@@ -1238,7 +1253,7 @@ export const BookingWizardPage: React.FC = () => {
                       <span>Select Your Vehicle:</span>
                     </h3>
                     <span className="text-xs text-slate-500 font-medium">
-                      Availability for: <strong className="text-brand-navy">{format(new Date(pickupAt), 'MMM dd')} - {format(new Date(returnAt), 'MMM dd, yyyy')}</strong>
+                      Availability for: <strong className="text-brand-navy">{datesValid ? `${format(parsedPickup, 'MMM dd')} - ${format(parsedReturn, 'MMM dd, yyyy')}` : 'Selected dates'}</strong>
                     </span>
                   </div>
 
@@ -1256,6 +1271,9 @@ export const BookingWizardPage: React.FC = () => {
                             isAvail
                               ? () => {
                                   setSelectedVehicleId(v.id);
+                                  if (!v.allowSelfDrive && selectedRentalType === 'SELF_DRIVE') {
+                                    setSelectedRentalType('WITH_DRIVER');
+                                  }
                                   setError(null);
                                 }
                               : undefined
@@ -1548,18 +1566,40 @@ export const BookingWizardPage: React.FC = () => {
                 </div>
 
                 {pickupMethod === 'DELIVERY' && (
-                  <div className="pt-2">
-                    <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1">
-                      Delivery Address / Meetup Point *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={deliveryAddress}
-                      onChange={(e) => setDeliveryAddress(e.target.value)}
-                      placeholder="e.g. Villa Caceres Hotel, Naga City or BIA Airport Arrival Terminal"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs font-medium focus:ring-2 focus:ring-brand-blue focus:outline-none"
-                    />
+                  <div className="pt-2 space-y-3">
+                    {!isTransfer && additionalFees.filter((f) => f.type === 'DELIVERY').length > 0 && (
+                      <div>
+                        <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1">
+                          Delivery Area / Zone *
+                        </label>
+                        <select
+                          value={deliveryZoneId}
+                          onChange={(e) => setDeliveryZoneId(e.target.value)}
+                          className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-brand-blue focus:outline-none"
+                        >
+                          {additionalFees
+                            .filter((f) => f.type === 'DELIVERY')
+                            .map((z) => (
+                              <option key={z.id} value={z.id}>
+                                {z.name} (+{formatPeso(z.amount)})
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    )}
+                    <div>
+                      <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1">
+                        Delivery Address / Meetup Point *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={deliveryAddress}
+                        onChange={(e) => setDeliveryAddress(e.target.value)}
+                        placeholder="e.g. Villa Caceres Hotel, Naga City or BIA Airport Arrival Terminal"
+                        className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs font-medium focus:ring-2 focus:ring-brand-blue focus:outline-none"
+                      />
+                    </div>
                   </div>
                 )}
               </div>
@@ -1780,40 +1820,97 @@ export const BookingWizardPage: React.FC = () => {
                     </p>
                   </div>
 
-                  {/* GCash / Maya Quick Account Box */}
-                  <div className="bg-gradient-to-r from-blue-50 via-indigo-50/40 to-slate-50 border border-blue-200 rounded-2xl p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-brand-blue block">
-                          Verified Payment Account
-                        </span>
-                        <p className="font-black text-base text-slate-900">GCash / Maya / Bank Transfer</p>
-                        <p className="text-slate-600 font-semibold mt-0.5">
-                          Account Name: <strong>Jericho Oclares / Custoworks Dispatch</strong>
-                        </p>
-                      </div>
-                      <span className="font-extrabold text-xs bg-brand-blue text-white px-3 py-1.5 rounded-lg shadow-xs">
-                        Amount: {formatPeso(quote?.reservationFee || 1000)}
-                      </span>
+                  {/* Payment Method Tabs (Synced with DB Payment Methods) */}
+                  {paymentMethods.length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {paymentMethods.map((m) => {
+                        const isSelected = selectedPaymentMethodId === m.id;
+                        return (
+                          <button
+                            type="button"
+                            key={m.id}
+                            onClick={() => setSelectedPaymentMethodId(m.id)}
+                            className={`p-3 rounded-xl border-2 text-left transition-all ${
+                              isSelected
+                                ? 'border-brand-blue bg-blue-50/70 shadow-xs'
+                                : 'border-slate-200 hover:border-slate-300 bg-white'
+                            }`}
+                          >
+                            <div className="font-extrabold text-xs text-slate-900 truncate">{m.name}</div>
+                            <div className="text-[10px] text-slate-500 truncate mt-0.5">{m.accountName || 'Verified Channel'}</div>
+                          </button>
+                        );
+                      })}
                     </div>
+                  )}
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <div className="bg-white px-3 py-2 rounded-xl border border-blue-200 font-mono font-bold text-sm text-brand-navy flex items-center gap-2">
-                        <span>0995 382 7972</span>
+                  {/* Selected Payment Account Box + QR Code */}
+                  {(() => {
+                    const activeMethod = paymentMethods.find((m) => m.id === selectedPaymentMethodId) || paymentMethods[0];
+                    const acctNumber = activeMethod?.accountNumber || '0995 382 7972';
+                    const acctName = activeMethod?.accountName || 'Jericho Oclares / Custoworks Dispatch';
+                    const methodTitle = activeMethod?.name || 'GCash / Maya / Bank Transfer';
+                    return (
+                      <div className="bg-gradient-to-r from-blue-50 via-indigo-50/40 to-slate-50 border border-blue-200 rounded-2xl p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-brand-blue block">
+                              Verified Payment Account
+                            </span>
+                            <p className="font-black text-base text-slate-900">{methodTitle}</p>
+                            <p className="text-slate-600 font-semibold mt-0.5">
+                              Account Name: <strong>{acctName}</strong>
+                            </p>
+                          </div>
+                          <span className="font-extrabold text-xs bg-brand-blue text-white px-3 py-1.5 rounded-lg shadow-xs">
+                            Amount: {formatPeso(quote?.reservationFee || 1000)}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <div className="bg-white px-3 py-2 rounded-xl border border-blue-200 font-mono font-bold text-sm text-brand-navy flex items-center gap-2">
+                            <span>{acctNumber}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(acctNumber.replace(/\s+/g, ''))}
+                            className="inline-flex items-center gap-1 text-xs font-bold bg-white hover:bg-slate-50 text-brand-blue border border-blue-200 px-3 py-2 rounded-xl transition-all shadow-2xs"
+                          >
+                            {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{copied ? 'Copied!' : 'Copy Account #'}</span>
+                          </button>
+                        </div>
+
+                        {activeMethod?.instructions && (
+                          <p className="text-[11px] text-slate-600 bg-white/80 p-2.5 rounded-xl border border-blue-100">
+                            {activeMethod.instructions}
+                          </p>
+                        )}
+
+                        {activeMethod?.qrImageUrl && (
+                          <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center gap-3">
+                            <img
+                              src={activeMethod.qrImageUrl}
+                              alt={`${methodTitle} QR`}
+                              className="w-24 h-24 object-contain rounded-lg border border-slate-200 shrink-0"
+                            />
+                            <div className="space-y-1 text-[11px]">
+                              <span className="font-extrabold text-brand-blue block">Scan to Pay QR Code</span>
+                              <p className="text-slate-500">Scan using your banking/e-wallet app, then attach your screenshot receipt below.</p>
+                              <a
+                                href={activeMethod.qrImageUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-block font-bold text-brand-blue hover:underline"
+                              >
+                                Open QR Full Size ↗
+                              </a>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => copyToClipboard('09953827972')}
-                        className="inline-flex items-center gap-1 text-xs font-bold bg-white hover:bg-slate-50 text-brand-blue border border-blue-200 px-3 py-2 rounded-xl transition-all shadow-2xs"
-                      >
-                        {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copied ? 'Copied!' : 'Copy GCash Number'}</span>
-                      </button>
-                      <span className="text-[11px] text-slate-500 font-medium">
-                        (Secondary: 0961 722 5326)
-                      </span>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   {/* Payment Proof Fields */}
                   <div className="space-y-3 pt-1">
@@ -1935,7 +2032,7 @@ export const BookingWizardPage: React.FC = () => {
                             Want to speed up release? Snap a quick photo of your Driver&apos;s License now:
                           </p>
                           <div className="flex flex-wrap gap-2">
-                            {createdBooking?.requirements?.slice(0, 2).map((req: any) => {
+                            {createdBooking?.requirements?.map((req: any) => {
                               const hasDoc = req.status === 'SUBMITTED' || req.status === 'APPROVED' || requirementFiles[req.id];
                               return (
                                 <label

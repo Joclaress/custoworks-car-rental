@@ -235,7 +235,7 @@ export const ReservationConfirmationCard: React.FC<ReservationConfirmationCardPr
           <div className="bg-white/5 p-3 rounded-xl border border-white/5">
             <span className="text-slate-400 block text-[10px] uppercase font-bold">Reservation Fee</span>
             <span className="font-bold text-emerald-300 block mt-0.5">
-              {typeof reservationFee === 'number' ? formatPeso(reservationFee) : reservationFee} (Received)
+              {!Number.isNaN(Number(reservationFee)) ? formatPeso(reservationFee) : reservationFee} (Received)
             </span>
           </div>
 

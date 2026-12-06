@@ -416,8 +416,11 @@ export async function adjustSponsorDays(
 
   if (data.newExpiryDate) {
     targetTimestamp = new Date(data.newExpiryDate).getTime();
+    if (Number.isNaN(targetTimestamp)) {
+      throw new Error('Invalid expiry date format');
+    }
   } else {
-    const days = typeof data.daysRemaining === 'number' ? data.daysRemaining : 30;
+    const days = typeof data.daysRemaining === 'number' && Number.isFinite(data.daysRemaining) ? data.daysRemaining : 30;
     targetTimestamp = now + Math.max(0, days) * 86400000;
   }
 

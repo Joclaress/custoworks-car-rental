@@ -258,6 +258,10 @@ export const PointToPointTransferMap: React.FC<PointToPointTransferMapProps> = (
   const [pickup, setPickup] = useState<LocationPoint>(POPULAR_LOCATIONS[0]); // Naga City Centro
   const [drop, setDrop] = useState<LocationPoint>(POPULAR_LOCATIONS[2]); // BIA Airport
   const [pinMode, setPinMode] = useState<'PICKUP' | 'DROP'>('DROP');
+  const pinModeRef = useRef<'PICKUP' | 'DROP'>(pinMode);
+  useEffect(() => {
+    pinModeRef.current = pinMode;
+  }, [pinMode]);
 
   // Road Routing State (OSRM)
   const [isRouting, setIsRouting] = useState(false);
@@ -506,9 +510,9 @@ export const PointToPointTransferMap: React.FC<PointToPointTransferMapProps> = (
       setDrop({ name: 'Pinned Drop-off Location', lat: pos.lat, lng: pos.lng });
     });
 
-    // Map click handler (sets active pin mode)
+    // Map click handler (reads latest pinMode via ref to avoid stale closure)
     map.on('click', (e) => {
-      if (pinMode === 'PICKUP') {
+      if (pinModeRef.current === 'PICKUP') {
         pMarker.setLatLng(e.latlng);
         setPickup({ name: 'Custom Pinned Pick-up', lat: e.latlng.lat, lng: e.latlng.lng });
       } else {
@@ -1038,7 +1042,7 @@ export const PointToPointTransferMap: React.FC<PointToPointTransferMapProps> = (
                     >
                       <div className="flex items-center gap-3">
                         <img
-                          src={v.imageUrl || '/logo.jpg'}
+                          src={v.images?.find((i: any) => i.isPrimary)?.url || v.images?.[0]?.url || v.imageUrl || '/logo.jpg'}
                           alt={v.name}
                           className="w-12 h-10 object-cover rounded-xl bg-slate-100"
                         />
@@ -1069,16 +1073,18 @@ export const PointToPointTransferMap: React.FC<PointToPointTransferMapProps> = (
           <div className="pt-2">
             <button
               type="button"
-              onClick={() =>
+              disabled={!selectedVehicle}
+              onClick={() => {
+                if (!selectedVehicle) return;
                 onConfirmTransfer({
                   pickup,
                   drop,
                   vehicleId: selectedVehicle.id,
                   distanceKm: fareDetails.distanceKm,
                   price: fareDetails.price,
-                })
-              }
-              className="w-full py-3.5 px-4 bg-brand-blue hover:bg-blue-700 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
+                });
+              }}
+              className="w-full py-3.5 px-4 bg-brand-blue hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
             >
               <span>Continue with {selectedVehicle?.name || 'Transfer'}</span>
               <ArrowRight className="w-4 h-4" />

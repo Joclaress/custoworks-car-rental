@@ -115,7 +115,12 @@ export async function refresh(req: Request, res: Response) {
 export async function logout(req: Request, res: Response) {
   const raw = req.cookies?.[REFRESH_COOKIE];
   if (raw) await revokeRefreshToken(raw);
-  res.clearCookie(REFRESH_COOKIE, { path: '/api/auth' });
+  res.clearCookie(REFRESH_COOKIE, {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+    path: '/api/auth',
+  });
   res.json({ ok: true });
 }
 

@@ -6,14 +6,24 @@ export const reviewRequirementSchema = z.object({
   reason: z.string().trim().max(500).optional().nullable(),
 });
 
-export const requirementTypeSchema = z.object({
+const requirementTypeBase = {
   code: z.string().trim().min(2).max(50),
   name: z.string().trim().min(2).max(100),
   description: z.string().trim().max(500).optional().nullable(),
   appliesTo: z.nativeEnum(RequirementAppliesTo),
-  isRequired: z.boolean().default(true),
-  options: z.array(z.string().trim()).default([]),
-  isActive: z.boolean().default(true),
-  sortOrder: z.coerce.number().int().default(0),
+  isRequired: z.boolean(),
+  options: z.array(z.string().trim()),
+  isActive: z.boolean(),
+  sortOrder: z.coerce.number().int(),
+};
+
+export const requirementTypeSchema = z.object({
+  ...requirementTypeBase,
+  isRequired: requirementTypeBase.isRequired.default(true),
+  options: requirementTypeBase.options.default([]),
+  isActive: requirementTypeBase.isActive.default(true),
+  sortOrder: requirementTypeBase.sortOrder.default(0),
 });
+
+export const updateRequirementTypeSchema = z.object(requirementTypeBase).partial();
 

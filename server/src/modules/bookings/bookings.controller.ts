@@ -14,9 +14,11 @@ import {
   createDraft,
   rescheduleBooking,
   submitDraft,
+  TERMINAL,
   transition,
   updateDraft,
 } from '../../services/booking.service';
+import { invalidateCache } from '../../lib/cache';
 import {
   adminRescheduleSchema,
   bookingFilterSchema,
@@ -229,8 +231,19 @@ export async function createTrackCustomerRequest(req: Request, res: Response) {
   const ref = String(req.params.reference).toUpperCase().trim();
   const booking = await prisma.booking.findUnique({ where: { reference: ref } });
   if (!booking) throw AppError.notFound('Booking not found');
+  if (TERMINAL.includes(booking.status)) {
+    throw AppError.conflict(`Cannot submit a request for a ${booking.status.toLowerCase()} booking`);
+  }
 
   const data = parse(requestActionSchema, req.body);
+  if (data.type === 'RESCHEDULE') {
+    if (!data.requestedPickupAt || !data.requestedReturnAt) {
+      throw AppError.badRequest('Please provide both requested pick-up and return dates for rescheduling');
+    }
+    if (!(new Date(data.requestedReturnAt) > new Date(data.requestedPickupAt))) {
+      throw AppError.badRequest('Requested return schedule must be after pick-up schedule');
+    }
+  }
   const request = await prisma.bookingRequest.create({
     data: {
       bookingId: booking.id,
@@ -368,6 +381,7 @@ export async function confirmBooking(req: Request, res: Response) {
 
   const financials = await bookingFinancials(prisma, updated);
   await audit({ actorId: req.user!.id, action: 'booking.confirmed', entityType: 'booking', entityId: id, req });
+  invalidateCache();
   await notifyBooking('BOOKING_CONFIRMED', id, { balance: `₱${financials.balanceDue.toLocaleString()}` });
 
   res.json({ booking: updated });
@@ -386,6 +400,7 @@ export async function releaseVehicle(req: Request, res: Response) {
   });
 
   await audit({ actorId: req.user!.id, action: 'booking.released', entityType: 'booking', entityId: id, req });
+  invalidateCache();
   await notifyBooking('VEHICLE_RELEASED', id);
   res.json({ booking: updated });
 }
@@ -403,6 +418,7 @@ export async function completeRental(req: Request, res: Response) {
   });
 
   await audit({ actorId: req.user!.id, action: 'booking.completed', entityType: 'booking', entityId: id, req });
+  invalidateCache();
   await notifyBooking('RENTAL_COMPLETED', id);
   res.json({ booking: updated });
 }
@@ -424,6 +440,7 @@ export async function cancelBooking(req: Request, res: Response) {
   });
 
   await audit({ actorId: req.user!.id, action: 'booking.cancelled', entityType: 'booking', entityId: id, details: data, req });
+  invalidateCache();
   await notifyBooking('BOOKING_CANCELLED', id, { reason: data.reason });
   res.json({ booking: updated });
 }
@@ -471,6 +488,17 @@ export async function createCustomerRequest(req: Request, res: Response) {
   const data = parse(requestActionSchema, req.body);
   const booking = await prisma.booking.findUnique({ where: { id } });
   if (!booking || booking.customerId !== req.user!.id) throw AppError.notFound('Booking not found');
+  if (TERMINAL.includes(booking.status)) {
+    throw AppError.conflict(`Cannot submit a request for a ${booking.status.toLowerCase()} booking`);
+  }
+  if (data.type === 'RESCHEDULE') {
+    if (!data.requestedPickupAt || !data.requestedReturnAt) {
+      throw AppError.badRequest('Please provide both requested pick-up and return dates for rescheduling');
+    }
+    if (!(new Date(data.requestedReturnAt) > new Date(data.requestedPickupAt))) {
+      throw AppError.badRequest('Requested return schedule must be after pick-up schedule');
+    }
+  }
 
   const request = await prisma.bookingRequest.create({
     data: {
@@ -540,7 +568,7 @@ export async function downloadAgreement(req: Request, res: Response) {
   const id = String(req.params.id);
   const booking = await prisma.booking.findUnique({ where: { id } });
   if (!booking) throw AppError.notFound('Booking not found');
-  if (req.user!.role === 'CUSTOMER' && booking.customerId !== req.user!.id) throw AppError.notFound('Booking not found');
+  if (req.user && req.user.role === 'CUSTOMER' && booking.customerId !== req.user.id) throw AppError.notFound('Booking not found');
 
   await streamRentalAgreement(res, id);
 }
@@ -575,10 +603,17 @@ export async function deleteBooking(req: Request, res: Response) {
 }
 
 export async function getAdminDispatchSchedule(req: Request, res: Response) {
-  const queryDate = req.query.date ? String(req.query.date) : new Date().toISOString().slice(0, 10);
+  const manilaToday = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
+  const queryDate = req.query.date ? String(req.query.date).trim() : manilaToday;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(queryDate)) {
+    throw AppError.badRequest('date must be in YYYY-MM-DD format');
+  }
 
   const dayStart = new Date(`${queryDate}T00:00:00+08:00`);
   const dayEnd = new Date(`${queryDate}T23:59:59.999+08:00`);
+  if (Number.isNaN(dayStart.getTime()) || Number.isNaN(dayEnd.getTime())) {
+    throw AppError.badRequest('Invalid dispatch schedule date');
+  }
 
   const bookings = await prisma.booking.findMany({
     where: {

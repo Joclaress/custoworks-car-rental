@@ -2,14 +2,15 @@ import { z } from 'zod';
 import { RentalType, BookingStatus, BookingRequestType } from '@prisma/client';
 import { phoneSchema } from '../auth/auth.schema';
 
-export const draftBookingSchema = z.object({
+const draftBookingBase = {
   vehicleId: z.string().uuid(),
   destinationId: z.string().uuid(),
   rentalType: z.nativeEnum(RentalType),
   pickupAt: z.string().datetime({ offset: true }),
   returnAt: z.string().datetime({ offset: true }),
-  pickupMethod: z.enum(['OFFICE', 'DELIVERY']).default('OFFICE'),
+  pickupMethod: z.enum(['OFFICE', 'DELIVERY']),
   deliveryZoneId: z.string().uuid().optional().nullable(),
+  deliveryAddress: z.string().trim().max(300).optional().nullable(),
   surchargeIds: z.array(z.string().uuid()).optional(),
   promoCode: z.string().trim().optional().nullable(),
   unliMileage: z.boolean().optional(),
@@ -18,17 +19,20 @@ export const draftBookingSchema = z.object({
       customerName: z.string().trim().min(2).max(120).optional(),
       customerEmail: z.string().trim().email().optional(),
       customerPhone: phoneSchema.optional(),
-      customerAddress: z.string().trim().max(300).optional(),
-      emergencyContactName: z.string().trim().max(120).optional(),
-      emergencyContactPhone: z.string().trim().max(30).optional(),
-      purpose: z.string().trim().max(300).optional(),
+      customerAddress: z.string().trim().max(300).optional().nullable(),
+      emergencyContactName: z.string().trim().max(120).optional().nullable(),
+      emergencyContactPhone: z.string().trim().max(30).optional().nullable(),
+      purpose: z.string().trim().max(300).optional().nullable(),
     })
     .optional(),
+};
+
+export const draftBookingSchema = z.object({
+  ...draftBookingBase,
+  pickupMethod: draftBookingBase.pickupMethod.default('OFFICE'),
 });
 
-export const updateDraftSchema = draftBookingSchema.partial().extend({
-  deliveryAddress: z.string().trim().max(300).optional().nullable(),
-});
+export const updateDraftSchema = z.object(draftBookingBase).partial();
 
 export const bookingFilterSchema = z.object({
   status: z.nativeEnum(BookingStatus).optional(),
@@ -42,8 +46,8 @@ export const bookingFilterSchema = z.object({
 
 export const requestActionSchema = z.object({
   type: z.nativeEnum(BookingRequestType),
-  requestedPickupAt: z.string().datetime({ offset: true }).optional(),
-  requestedReturnAt: z.string().datetime({ offset: true }).optional(),
+  requestedPickupAt: z.string().datetime({ offset: true }).optional().nullable(),
+  requestedReturnAt: z.string().datetime({ offset: true }).optional().nullable(),
   reason: z.string().trim().min(3).max(500),
 });
 

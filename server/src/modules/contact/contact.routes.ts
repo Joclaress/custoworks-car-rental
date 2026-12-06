@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { parse } from '../../middleware/error';
+import { authenticate, requireStaff } from '../../middleware/auth';
 import { sendEmail } from '../../services/notification.service';
 import { env } from '../../config/env';
 import {
@@ -161,7 +162,7 @@ contactRoutes.post('/', async (req: Request, res: Response) => {
 // =============================================================================
 
 // Get all customer inquiries
-contactRoutes.get('/admin/inquiries', (_req: Request, res: Response) => {
+contactRoutes.get('/admin/inquiries', authenticate, requireStaff, (_req: Request, res: Response) => {
   const inquiries = getInquiries();
   res.json({
     success: true,
@@ -170,9 +171,9 @@ contactRoutes.get('/admin/inquiries', (_req: Request, res: Response) => {
 });
 
 // Update status of an inquiry
-contactRoutes.patch('/admin/inquiries/:id/status', (req: Request, res: Response) => {
+contactRoutes.patch('/admin/inquiries/:id/status', authenticate, requireStaff, (req: Request, res: Response) => {
   const id = String(req.params.id);
-  const { status } = req.body;
+  const { status } = req.body || {};
   if (!['PENDING', 'QUOTED', 'RESOLVED'].includes(status)) {
     return res.status(400).json({ success: false, error: 'Invalid status' });
   }
@@ -181,7 +182,7 @@ contactRoutes.patch('/admin/inquiries/:id/status', (req: Request, res: Response)
 });
 
 // Get quotation templates
-contactRoutes.get('/admin/templates', (_req: Request, res: Response) => {
+contactRoutes.get('/admin/templates', authenticate, requireStaff, (_req: Request, res: Response) => {
   res.json({
     success: true,
     data: QUOTATION_TEMPLATES,
@@ -189,7 +190,7 @@ contactRoutes.get('/admin/templates', (_req: Request, res: Response) => {
 });
 
 // Get all quotations
-contactRoutes.get('/admin/quotations', (_req: Request, res: Response) => {
+contactRoutes.get('/admin/quotations', authenticate, requireStaff, (_req: Request, res: Response) => {
   const quotations = getQuotations();
   res.json({
     success: true,
@@ -198,18 +199,54 @@ contactRoutes.get('/admin/quotations', (_req: Request, res: Response) => {
 });
 
 // Save or update quotation
-contactRoutes.post('/admin/quotations', (req: Request, res: Response) => {
-  const body = req.body as Quotation;
+contactRoutes.post('/admin/quotations', authenticate, requireStaff, (req: Request, res: Response) => {
+  const body = (req.body || {}) as Partial<Quotation>;
   if (!body.customerName || !body.customerEmail || !body.vehicleName) {
     return res.status(400).json({ success: false, error: 'Customer name, email, and vehicle are required.' });
   }
 
+  const baseRate = Number(body.baseRate) || 0;
+  const driverFee = Number(body.driverFee) || 0;
+  const deliveryFee = Number(body.deliveryFee) || 0;
+  const discount = Number(body.discount) || 0;
+  const reservationFee = Number(body.reservationFee ?? 1000);
+  const securityDeposit = Number(body.securityDeposit ?? 0);
+  const totalRentalAmount = Number(body.totalRentalAmount ?? Math.max(0, baseRate + driverFee + deliveryFee - discount));
+  const balanceUponRelease = Number(body.balanceUponRelease ?? Math.max(0, totalRentalAmount - reservationFee));
+
   const quotation: Quotation = {
-    ...body,
-    id: body.id || `QT-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 90000)}`,
+    templateType: body.templateType || 'CUSTOM',
+    customerName: String(body.customerName).trim(),
+    customerEmail: String(body.customerEmail).trim(),
+    customerPhone: String(body.customerPhone || ''),
+    ccEmail: body.ccEmail ? String(body.ccEmail).trim() : null,
+    pickupLocation: body.pickupLocation || 'Custoworks Garage, Naga City',
+    dropoffLocation: body.dropoffLocation || 'Custoworks Garage, Naga City',
+    vehicleName: String(body.vehicleName).trim(),
+    rentalType: body.rentalType || 'SELF_DRIVE',
+    destinationName: body.destinationName || 'Naga City & Camarines Sur',
+    pickupDate: body.pickupDate || new Date().toISOString(),
+    returnDate: body.returnDate || new Date(Date.now() + 86400000).toISOString(),
+    durationLabel: body.durationLabel || '24 Hours (1 Day)',
+    numberOfDays: Number(body.numberOfDays) || 1,
+    dailyRate: Number(body.dailyRate) || baseRate,
+    baseRate,
+    driverFee,
+    deliveryFee,
+    discount,
+    securityDeposit,
+    reservationFee,
+    totalRentalAmount,
+    balanceUponRelease,
+    validUntil: body.validUntil || new Date(Date.now() + 86400000 * 7).toISOString(),
+    inclusions: Array.isArray(body.inclusions) ? body.inclusions : [],
+    termsAndConditions: Array.isArray(body.termsAndConditions) ? body.termsAndConditions : [],
+    notes: body.notes || '',
+    id: (body.id ? String(body.id).replace(/[^a-zA-Z0-9_-]/g, '') : '') || `QT-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 90000)}`,
     createdAt: body.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     status: body.status || 'DRAFT',
+    createdBy: body.createdBy,
   };
 
   const saved = saveQuotation(quotation);
@@ -220,14 +257,14 @@ contactRoutes.post('/admin/quotations', (req: Request, res: Response) => {
 });
 
 // Delete quotation
-contactRoutes.delete('/admin/quotations/:id', (req: Request, res: Response) => {
+contactRoutes.delete('/admin/quotations/:id', authenticate, requireStaff, (req: Request, res: Response) => {
   const id = String(req.params.id);
   const deleted = deleteQuotation(id);
   res.json({ success: deleted });
 });
 
 // Download official quotation PDF
-contactRoutes.get('/admin/quotations/:id/pdf', async (req: Request, res: Response) => {
+contactRoutes.get('/admin/quotations/:id/pdf', authenticate, requireStaff, async (req: Request, res: Response) => {
   const id = String(req.params.id);
   const quotations = getQuotations();
   const target = quotations.find((q) => q.id === id);
@@ -237,8 +274,9 @@ contactRoutes.get('/admin/quotations/:id/pdf', async (req: Request, res: Respons
 
   try {
     const buffer = await generateQuotationPdfBuffer(target);
+    const safeId = target.id.replace(/[^a-zA-Z0-9_-]/g, '');
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="Custoworks-Quotation-${target.id}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="Custoworks-Quotation-${safeId}.pdf"`);
     res.send(buffer);
   } catch (err) {
     console.error('Failed to generate quotation PDF:', err);
@@ -247,7 +285,7 @@ contactRoutes.get('/admin/quotations/:id/pdf', async (req: Request, res: Respons
 });
 
 // Send quotation directly to customer via email (with PDF attachment)
-contactRoutes.post('/admin/quotations/:id/send', async (req: Request, res: Response) => {
+contactRoutes.post('/admin/quotations/:id/send', authenticate, requireStaff, async (req: Request, res: Response) => {
   const id = String(req.params.id);
   const quotations = getQuotations();
   let target = quotations.find((q) => q.id === id);

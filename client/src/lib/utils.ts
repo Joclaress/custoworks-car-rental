@@ -52,7 +52,8 @@ export function getStatusColor(status: string) {
   }
 }
 
-export function getStatusLabel(status: string) {
-  return status.replace(/_/g, ' ');
+export function getStatusLabel(status?: string | null) {
+  if (!status) return '';
+  return String(status).replace(/_/g, ' ');
 }
 

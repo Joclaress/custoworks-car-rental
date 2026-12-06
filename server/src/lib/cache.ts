@@ -15,7 +15,19 @@ export function getCached<T>(key: string): T | null {
   return entry.data as T;
 }
 
+const MAX_CACHE_ENTRIES = 500;
+
 export function setCached<T>(key: string, data: T, ttlSeconds: number = 300): void {
+  if (cacheStore.size >= MAX_CACHE_ENTRIES && !cacheStore.has(key)) {
+    const now = Date.now();
+    for (const [k, v] of cacheStore.entries()) {
+      if (now > v.expiresAt) cacheStore.delete(k);
+    }
+    if (cacheStore.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = cacheStore.keys().next().value;
+      if (oldestKey !== undefined) cacheStore.delete(oldestKey);
+    }
+  }
   cacheStore.set(key, {
     data,
     expiresAt: Date.now() + ttlSeconds * 1000,

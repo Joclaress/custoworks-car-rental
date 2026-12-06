@@ -827,6 +827,10 @@ export const AdminDashboardPage: React.FC = () => {
         const b = await api.get<{ booking: Booking }>(`/bookings/${id}`);
         setSelectedBooking(b.booking);
       }
+      if (viewBookingModal?.id === id) {
+        const b = await api.get<{ booking: Booking }>(`/bookings/${id}`);
+        setViewBookingModal(b.booking);
+      }
     } catch (err: any) {
       alert(err.message || 'Confirmation failed');
     }
@@ -918,14 +922,29 @@ export const AdminDashboardPage: React.FC = () => {
           for (const dur of durations) {
             const key = `${d.id}_${rt}_${dur}`;
             const amt = editingRates[key];
+            const existing = matrixRates.find(
+              (r) => r.destinationId === d.id && r.rentalType === rt && r.duration === dur
+            );
+            const defaultUnit = dur === 'HOURS_12' ? 'FLAT' : 'PER_DAY';
+            const pricingUnit = existing?.pricingUnit || defaultUnit;
+
             if (amt !== undefined && amt !== null) {
               payloadRates.push({
                 destinationId: d.id,
                 rentalType: rt,
                 duration: dur,
-                pricingUnit: 'PER_DAY',
+                pricingUnit,
                 amount: amt,
                 isPublished: true,
+              });
+            } else if (existing) {
+              payloadRates.push({
+                destinationId: d.id,
+                rentalType: rt,
+                duration: dur,
+                pricingUnit,
+                amount: null,
+                isPublished: false,
               });
             }
           }

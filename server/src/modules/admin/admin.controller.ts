@@ -5,6 +5,7 @@ import { audit } from '../../services/audit.service';
 import { paginate } from '../../lib/utils';
 import { hashPassword } from '../auth/auth.service';
 import { AppError } from '../../lib/errors';
+import { invalidateCache } from '../../lib/cache';
 import {
   getAllManualRevenues,
   addManualRevenue as addManualRevenueService,
@@ -161,9 +162,11 @@ export async function getDashboardStats(_req: Request, res: Response) {
   const thisMonthRevenue = Math.max(0, Number(thisMonthInflow._sum.amount || 0) - Number(thisMonthOutflow._sum.amount || 0));
 
   // Manual Trip Revenues (e.g. BIA airport pickup/drop, custom chauffeur bookings)
+  const allManualRevenues = getAllManualRevenues();
+  const allTimeManualGross = allManualRevenues.reduce((acc, r) => acc + (Number(r.grossAmount) || 0), 0);
   const manualStats = getManualRevenueStatsForMonth(now.getFullYear(), now.getMonth());
   const combinedThisMonthRevenue = thisMonthRevenue + manualStats.totalGross;
-  const combinedTotalRevenue = totalRevenue + manualStats.totalGross;
+  const combinedTotalRevenue = totalRevenue + allTimeManualGross;
 
   // Group vehicle revenues (deducting deposit refunds so vehicle earnings reflect actual rental income)
   const vehicleRevMap = new Map<string, { id: string; name: string; plateNumber: string; category: string; totalRevenue: number; transactionCount: number }>();
@@ -225,7 +228,7 @@ export async function getManualRevenues(_req: Request, res: Response) {
 }
 
 export async function addManualRevenue(req: Request, res: Response) {
-  const entry = addManualRevenueService(req.body);
+  const entry = addManualRevenueService(req.body || {});
   const now = new Date();
   const stats = getManualRevenueStatsForMonth(now.getFullYear(), now.getMonth());
   res.status(201).json({ success: true, entry, stats });
@@ -245,14 +248,13 @@ export async function getAdminSettings(_req: Request, res: Response) {
 }
 
 export async function updateAdminSettings(req: Request, res: Response) {
-  const updated = await updateSettings(req.body);
+  const updated = await updateSettings(req.body || {});
   await audit({ actorId: req.user!.id, action: 'settings.update', entityType: 'settings', req });
   res.json({ settings: updated });
 }
 
 export async function getAuditLogs(req: Request, res: Response) {
-  const { page = 1, pageSize = 30 } = req.query;
-  const { skip, take } = paginate({ page, pageSize });
+  const { skip, take, page, pageSize } = paginate({ page: req.query.page, pageSize: req.query.pageSize ?? 30 });
 
   const [total, logs] = await Promise.all([
     prisma.auditLog.count(),
@@ -268,7 +270,7 @@ export async function getAuditLogs(req: Request, res: Response) {
 
   res.json({
     logs,
-    pagination: { page: Number(page), pageSize: Number(pageSize), total, totalPages: Math.ceil(total / Number(pageSize)) },
+    pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
   });
 }
 
@@ -283,8 +285,8 @@ export async function getAdminNotifications(req: Request, res: Response) {
 
 export async function markNotificationRead(req: Request, res: Response) {
   const id = String(req.params.id);
-  await prisma.notification.update({
-    where: { id },
+  await prisma.notification.updateMany({
+    where: { id, userId: req.user!.id },
     data: { readAt: new Date() },
   });
   res.json({ ok: true });
@@ -313,18 +315,25 @@ export async function getAdminUsers(_req: Request, res: Response) {
 }
 
 export async function createAdminUser(req: Request, res: Response) {
-  const { email, password, fullName, phone, role } = req.body;
+  const { email, password, fullName, phone, role } = req.body || {};
 
   if (!email || !password || !fullName) {
     throw AppError.badRequest('Email, password, and full name are required');
+  }
+
+  const cleanEmail = String(email).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw AppError.badRequest('Please enter a valid email address');
   }
 
   if (typeof password !== 'string' || password.length < 6) {
     throw AppError.badRequest('Password must be at least 6 characters');
   }
 
-  const assignedRole = role === 'STAFF' ? 'STAFF' : 'ADMIN';
-  const cleanEmail = String(email).trim().toLowerCase();
+  if (role !== undefined && !['ADMIN', 'STAFF', 'CUSTOMER'].includes(role)) {
+    throw AppError.badRequest('Role must be ADMIN, STAFF, or CUSTOMER');
+  }
+  const assignedRole = role || 'STAFF';
 
   const existing = await prisma.user.findUnique({ where: { email: cleanEmail } });
   if (existing) {
@@ -358,7 +367,7 @@ export async function createAdminUser(req: Request, res: Response) {
 
 export async function updateAdminUser(req: Request, res: Response) {
   const id = String(req.params.id);
-  const { fullName, phone, role, isActive, password } = req.body;
+  const { fullName, phone, role, isActive, password } = req.body || {};
 
   const user = await prisma.user.findUnique({ where: { id } });
   if (!user || user.deletedAt) {
@@ -376,8 +385,13 @@ export async function updateAdminUser(req: Request, res: Response) {
   if (phone !== undefined) data.phone = phone ? String(phone).trim() : null;
   if (role && ['ADMIN', 'STAFF', 'CUSTOMER'].includes(role)) data.role = role;
   if (typeof isActive === 'boolean') data.isActive = isActive;
-  if (password && typeof password === 'string' && password.trim().length >= 6) {
+  let shouldRevokeTokens = isActive === false;
+  if (password !== undefined && password !== '') {
+    if (typeof password !== 'string' || password.trim().length < 6) {
+      throw AppError.badRequest('Password must be at least 6 characters');
+    }
     data.passwordHash = await hashPassword(password.trim());
+    shouldRevokeTokens = true;
   }
 
   const updated = await prisma.user.update({
@@ -394,6 +408,10 @@ export async function updateAdminUser(req: Request, res: Response) {
       lastLoginAt: true,
     },
   });
+
+  if (shouldRevokeTokens) {
+    await prisma.refreshToken.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+  }
 
   await audit({ actorId: req.user!.id, action: 'user.update', entityType: 'user', entityId: id, req });
   res.json({ user: updated });
@@ -430,14 +448,15 @@ export async function resetTestData(req: Request, res: Response) {
     await tx.bookingRequirement.deleteMany({});
     await tx.rentalAgreement.deleteMany({});
     await tx.payment.deleteMany({});
-    await tx.booking.deleteMany({});
     await tx.bookingRequest.deleteMany({});
+    await tx.booking.deleteMany({});
     await tx.partnerApplication.deleteMany({});
     await tx.notification.deleteMany({});
     await tx.auditLog.deleteMany({});
     await tx.vehicleAvailability.deleteMany({});
   });
 
+  invalidateCache();
   await audit({ actorId: req.user!.id, action: 'system.reset_data', entityType: 'system', entityId: 'all', req });
 
   res.json({ success: true, message: 'All sample/test transactional records have been purged.' });

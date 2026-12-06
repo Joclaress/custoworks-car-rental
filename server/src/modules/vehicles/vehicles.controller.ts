@@ -6,6 +6,7 @@ import { paginate, slugify } from '../../lib/utils';
 import { startingRates } from '../../services/pricing.service';
 import { isAvailable, vehicleSchedule } from '../../services/availability.service';
 import { saveFile, deleteFile } from '../../services/storage.service';
+import { env } from '../../config/env';
 import { getCached, setCached, invalidateCache } from '../../lib/cache';
 import { createVehicleSchema, updateVehicleSchema, vehicleFilterSchema } from './vehicles.schema';
 
@@ -38,12 +39,20 @@ export async function listVehicles(req: Request, res: Response) {
     ];
   }
 
-  const [total, vehicles] = await Promise.all([
+  const hasDateFilter = Boolean(query.availableFrom && query.availableTo);
+  if (hasDateFilter) {
+    const from = new Date(query.availableFrom!);
+    const to = new Date(query.availableTo!);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || !(to > from)) {
+      throw AppError.badRequest('availableTo must be after availableFrom');
+    }
+  }
+
+  const [dbTotal, vehicles] = await Promise.all([
     prisma.vehicle.count({ where }),
     prisma.vehicle.findMany({
       where,
-      skip,
-      take,
+      ...(hasDateFilter ? {} : { skip, take }),
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
       include: {
         images: { orderBy: { isPrimary: 'desc' } },
@@ -51,21 +60,24 @@ export async function listVehicles(req: Request, res: Response) {
     }),
   ]);
 
-  const vehicleIds = vehicles.map((v) => v.id);
-  const ratesMap = await startingRates(vehicleIds);
-
   let filteredVehicles = vehicles;
-  if (query.availableFrom && query.availableTo) {
-    const from = new Date(query.availableFrom);
-    const to = new Date(query.availableTo);
+  let total = dbTotal;
+  if (hasDateFilter) {
+    const from = new Date(query.availableFrom!);
+    const to = new Date(query.availableTo!);
     const availabilityChecks = await Promise.all(
       vehicles.map(async (v) => {
         const available = await isAvailable(v.id, from, to);
         return { v, available };
       })
     );
-    filteredVehicles = availabilityChecks.filter((c) => c.available).map((c) => c.v);
+    const allAvailable = availabilityChecks.filter((c) => c.available).map((c) => c.v);
+    total = allAvailable.length;
+    filteredVehicles = allAvailable.slice(skip, skip + take);
   }
+
+  const vehicleIds = filteredVehicles.map((v) => v.id);
+  const ratesMap = await startingRates(vehicleIds);
 
   const allFleet = await prisma.vehicle.findMany({
     where: { deletedAt: null },
@@ -109,7 +121,7 @@ export async function getVehicleBySlug(req: Request, res: Response) {
   if (cached) return res.json(cached);
 
   const vehicle = await prisma.vehicle.findFirst({
-    where: { slug, deletedAt: null },
+    where: { slug, deletedAt: null, isPublished: true },
     include: {
       images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
       rates: {
@@ -271,7 +283,7 @@ export async function deleteVehiclePhoto(req: Request, res: Response) {
   if (!img) throw AppError.notFound('Image not found');
 
   if (img.storageKey) {
-    await deleteFile('local', img.storageKey, 'public');
+    await deleteFile(env.STORAGE_DRIVER, img.storageKey, 'public');
   }
 
   await prisma.vehicleImage.delete({ where: { id: imageId } });

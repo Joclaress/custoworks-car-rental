@@ -110,8 +110,10 @@ export const AdminPartnersTab: React.FC = () => {
 
   const handleSaveNotes = async (id: string) => {
     setUpdatingId(id);
+    const currentApp = applications.find((a) => a.id === id);
     try {
       await api.patch(`/partners/applications/${id}/status`, {
+        status: currentApp?.status,
         notes: editingNotes[id] || null,
       });
       setApplications((prev) =>

@@ -576,7 +576,7 @@ export async function sendQuotationEmail(quotation: Quotation): Promise<{ succes
         </thead>
         <tbody>
           <tr style="border-bottom: 1px solid #e2e8f0;">
-            <td style="padding: 10px;">Base Vehicle Rental (${quotation.durationLabel})</td>
+            <td style="padding: 10px;">Base Vehicle Rental (${quotation.durationLabel}${quotation.numberOfDays && quotation.numberOfDays > 1 && quotation.dailyRate ? ` • ₱${quotation.dailyRate.toLocaleString()}/day × ${quotation.numberOfDays} Days` : ''})</td>
             <td style="padding: 10px; text-align: right; font-weight: bold;">₱${quotation.baseRate.toLocaleString()}</td>
           </tr>
           ${quotation.driverFee > 0 ? `

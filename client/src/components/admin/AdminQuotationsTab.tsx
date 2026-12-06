@@ -196,12 +196,18 @@ export const AdminQuotationsTab: React.FC = () => {
     }));
   }, [form.baseRate, form.driverFee, form.deliveryFee, form.discount, form.reservationFee]);
 
+  const formatLocalDateTime = (d: Date) => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
   // Days and Date calculations
   const handleDaysChange = (days: number) => {
     const validDays = Math.max(1, Math.floor(days) || 1);
     const pDate = new Date(form.pickupDate || Date.now());
-    const newReturnDate = new Date(pDate.getTime() + validDays * 86400000).toISOString().slice(0, 16);
-    const dRate = Number(form.dailyRate) > 0 ? Number(form.dailyRate) : (Number(form.baseRate) > 0 ? Number(form.baseRate) : 1800);
+    const safeStart = Number.isNaN(pDate.getTime()) ? new Date() : pDate;
+    const newReturnDate = formatLocalDateTime(new Date(safeStart.getTime() + validDays * 86400000));
+    const dRate = form.dailyRate !== undefined && Number(form.dailyRate) >= 0 ? Number(form.dailyRate) : (Number(form.baseRate) > 0 ? Number(form.baseRate) : 1800);
     const computedBase = dRate * validDays;
     const label = validDays === 1 ? '24 Hours (1 Day)' : `${validDays} Days (${validDays * 24} Hours)`;
 
@@ -314,6 +320,7 @@ export const AdminQuotationsTab: React.FC = () => {
 
       if (sendEmailAfterSave) {
         setSendingEmailId(savedQuote.id);
+        setLastAttemptedQuote(savedQuote);
         const sendRes = await api.post<{ success: boolean; message?: string }>(`/contact/admin/quotations/${savedQuote.id}/send`, savedQuote);
         if (sendRes.success) {
           setActionSuccess(`Quotation #${savedQuote.id} saved and emailed to ${savedQuote.customerEmail}!`);
@@ -330,7 +337,7 @@ export const AdminQuotationsTab: React.FC = () => {
       setViewingQuotation(savedQuote);
     } catch (err: any) {
       console.error('Failed to save quotation:', err);
-      setActionError(err?.response?.data?.error || 'Failed to save quotation.');
+      setActionError(err?.message || 'Failed to save quotation.');
     } finally {
       setSendingEmailId(null);
     }
@@ -386,7 +393,7 @@ export const AdminQuotationsTab: React.FC = () => {
         setActionError(res.message || 'Failed to send email. Check SMTP credentials or App Password.');
       }
     } catch (err: any) {
-      setActionError(err?.response?.data?.error || 'Failed to send email. Check SMTP settings or console logs.');
+      setActionError(err?.message || 'Failed to send email. Check SMTP settings or console logs.');
     } finally {
       setSendingEmailId(null);
     }
@@ -549,6 +556,14 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
           <button
             type="button"
             onClick={() => {
+              setForm((prev) => ({
+                ...prev,
+                customerName: '',
+                customerEmail: '',
+                customerPhone: '',
+                ccEmail: '',
+                notes: '',
+              }));
               if (templates.length > 0) applyTemplate(templates[0]);
               setBuilderOpen(true);
             }}
@@ -1122,7 +1137,7 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
                       </label>
                       <input
                         type="number"
-                        value={form.dailyRate || form.baseRate}
+                        value={form.dailyRate ?? 0}
                         onChange={(e) => handleDailyRateChange(Number(e.target.value))}
                         className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 font-bold"
                       />
@@ -1146,7 +1161,11 @@ Send ₱${quote.reservationFee.toLocaleString()} reservation fee via GCash (0995
                       <input
                         type="number"
                         value={form.baseRate}
-                        onChange={(e) => setForm({ ...form, baseRate: Number(e.target.value) })}
+                        onChange={(e) => {
+                          const newBase = Math.max(0, Number(e.target.value) || 0);
+                          const days = Math.max(1, Number(form.numberOfDays) || 1);
+                          setForm({ ...form, baseRate: newBase, dailyRate: Math.round(newBase / days) });
+                        }}
                         className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-brand-navy font-black"
                       />
                       <span className="text-[10px] text-slate-400 block mt-0.5 truncate">

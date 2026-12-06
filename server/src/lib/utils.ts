@@ -55,8 +55,10 @@ export function compact<T extends Record<string, unknown>>(o: T): Partial<T> {
 }
 
 export function paginate(query: { page?: unknown; pageSize?: unknown }) {
-  const page = Math.max(1, Number(query.page) || 1);
-  const pageSize = Math.min(100, Math.max(1, Number(query.pageSize) || 20));
+  const rawPage = Number(query.page);
+  const rawSize = Number(query.pageSize);
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+  const pageSize = Number.isFinite(rawSize) && rawSize >= 1 ? Math.min(100, Math.floor(rawSize)) : 20;
   return { skip: (page - 1) * pageSize, take: pageSize, page, pageSize };
 }
 

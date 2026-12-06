@@ -157,12 +157,17 @@ export async function calculateQuote(input: QuoteInput, db: Tx | typeof prisma =
   // --- additional fees ------------------------------------------------------
   const fees: FeeLine[] = [];
   if (input.pickupMethod === 'DELIVERY') {
-    if (!input.deliveryZoneId) throw AppError.badRequest('Please select a delivery area');
-    const zone = await db.additionalFee.findFirst({
-      where: { id: input.deliveryZoneId, type: 'DELIVERY', isActive: true, deletedAt: null },
-    });
-    if (!zone) throw AppError.badRequest('Invalid delivery area');
-    fees.push({ additionalFeeId: zone.id, type: 'DELIVERY', name: zone.name, amount: Number(zone.amount) });
+    const isAirportDest = destination.slug === 'bicol-intl-airport' || destination.slug === 'naga-airport';
+    const zoneRequired = !isAirportDest && input.rentalType === 'SELF_DRIVE';
+    if (!input.deliveryZoneId) {
+      if (zoneRequired) throw AppError.badRequest('Please select a delivery area');
+    } else {
+      const zone = await db.additionalFee.findFirst({
+        where: { id: input.deliveryZoneId, type: 'DELIVERY', isActive: true, deletedAt: null },
+      });
+      if (!zone) throw AppError.badRequest('Invalid delivery area');
+      fees.push({ additionalFeeId: zone.id, type: 'DELIVERY', name: zone.name, amount: Number(zone.amount) });
+    }
     if (input.surchargeIds?.length) {
       const sur = await db.additionalFee.findMany({
         where: { id: { in: input.surchargeIds }, type: 'DELIVERY_SURCHARGE', isActive: true, deletedAt: null },

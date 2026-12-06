@@ -215,7 +215,7 @@ export const AdminSponsorsTab: React.FC = () => {
     try {
       setUploadingSponsorId(sponsorId);
       const formData = new FormData();
-      formData.append('photo', file);
+      formData.append('file', file);
       await api.post(`/sponsors/admin/${sponsorId}/photo`, formData);
       await fetchSponsors();
     } catch (err: any) {
@@ -232,7 +232,7 @@ export const AdminSponsorsTab: React.FC = () => {
       let finalImageUrl = newSponsorForm.imageUrl || '';
       if (newSponsorPhotoFile) {
         const formData = new FormData();
-        formData.append('photo', newSponsorPhotoFile);
+        formData.append('file', newSponsorPhotoFile);
         const uploadRes = await api.post<{ success: boolean; url: string }>('/sponsors/upload-photo', formData);
         if (uploadRes?.url) {
           finalImageUrl = uploadRes.url;
@@ -492,7 +492,7 @@ export const AdminSponsorsTab: React.FC = () => {
         <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
           {[
             { id: 'ALL', label: `All (${sponsors.length})` },
-            { id: 'EXPIRED', label: `⚠️ Payment Due (${summary?.expiredTrials ?? 0})` },
+            { id: 'EXPIRED', label: `⚠️ Payment Due (${summary?.actionRequiredCount ?? 0})` },
             { id: 'TRIAL', label: `🎁 Active Trials (${summary?.activeTrials ?? 0})` },
             { id: 'PAID', label: `✅ Paid Active (${summary?.paidActive ?? 0})` },
           ].map((tab) => (

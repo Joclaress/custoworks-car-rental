@@ -216,7 +216,7 @@ export const LocalSponsorBanner: React.FC = () => {
         placementSlot: formData.placementSlot,
         imageUrl: uploadedImageUrl,
         proposedPerk: formData.proposedPerk || undefined,
-        websiteUrl: formData.message || undefined,
+        websiteUrl: /^https?:\/\//i.test(formData.message.trim()) ? formData.message.trim() : undefined,
         notes: formData.message || undefined,
       });
 

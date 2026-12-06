@@ -120,7 +120,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
       });
     } catch (err: any) {
       console.error('Failed to submit contact inquiry:', err);
-      setError(err?.response?.data?.error || 'Unable to submit your inquiry at this moment. Please call or text our 24/7 hotline directly.');
+      setError(err?.message || 'Unable to submit your inquiry at this moment. Please call or text our 24/7 hotline directly.');
     } finally {
       setLoading(false);
     }

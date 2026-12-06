@@ -35,9 +35,9 @@ const envSchema = z.object({
       if (typeof v === 'string') return v === 'true';
       return true; // port 465 uses SSL
     }),
-  SMTP_USER: z.string().default('info@custowrokscarrental.online'),
+  SMTP_USER: z.string().default('info@custoworkscarrental.online'),
   SMTP_PASS: z.string().default('Hamagka023@@'),
-  MAIL_FROM: z.string().default('Custoworks Car Rental <info@custowrokscarrental.online>'),
+  MAIL_FROM: z.string().default('Custoworks Car Rental <info@custoworkscarrental.online>'),
   ADMIN_NOTIFY_EMAIL: z.string().default('custoworks1@gmail.com'),
   RESEND_API_KEY: z.string().optional(),
   SMS_PROVIDER: z.string().optional(),

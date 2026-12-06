@@ -101,9 +101,10 @@ export const TrackBookingPage: React.FC = () => {
 
   useEffect(() => {
     if (initialRef) {
+      setReferenceInput(initialRef);
       handleSearch(initialRef);
     }
-  }, []);
+  }, [initialRef]);
 
   const handleUploadRequirement = async (requirementId: string, customFile?: File) => {
     const fileToUpload = customFile || selectedReqFile;
@@ -168,14 +169,27 @@ export const TrackBookingPage: React.FC = () => {
   const handleSubmitCustomerRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!booking || !requestReason) return;
+    if (requestType === 'RESCHEDULE') {
+      if (!reqPickup || !reqReturn) {
+        alert('Please select both requested pick-up and return dates.');
+        return;
+      }
+      if (new Date(reqReturn) <= new Date(reqPickup)) {
+        alert('Requested return date/time must be after pick-up date/time.');
+        return;
+      }
+    }
     setRequestSubmitting(true);
     try {
-      await api.post(`/bookings/track/${booking.reference}/request`, {
+      const payload: Record<string, any> = {
         type: requestType,
         reason: requestReason,
-        requestedPickupAt: reqPickup ? new Date(reqPickup).toISOString() : null,
-        requestedReturnAt: reqReturn ? new Date(reqReturn).toISOString() : null,
-      });
+      };
+      if (requestType === 'RESCHEDULE' && reqPickup && reqReturn) {
+        payload.requestedPickupAt = new Date(reqPickup).toISOString();
+        payload.requestedReturnAt = new Date(reqReturn).toISOString();
+      }
+      await api.post(`/bookings/track/${booking.reference}/request`, payload);
       setRequestSuccess(`Your ${requestType.toLowerCase()} request has been sent to the Custoworks admin team.`);
       setTimeout(() => {
         setShowRequestModal(false);
@@ -574,8 +588,8 @@ export const TrackBookingPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* If payment proof missing or rejected, show upload button */}
-                {!booking.payments?.some((p) => p.status === 'APPROVED') && (
+                {/* If booking is awaiting payment, show upload button */}
+                {booking.status === 'PENDING_PAYMENT' && !booking.payments?.some((p) => p.status === 'APPROVED' || p.status === 'PENDING_VERIFICATION') && (
                   <button
                     onClick={handleOpenPaymentModal}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2.5 rounded-xl flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all"

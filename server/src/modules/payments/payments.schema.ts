@@ -21,15 +21,24 @@ export const recordPaymentSchema = z.object({
   paidAt: z.string().datetime({ offset: true }).optional(),
 });
 
-export const paymentMethodSchema = z.object({
+const paymentMethodBase = {
   code: z.string().trim().min(2).max(50),
   name: z.string().trim().min(2).max(100),
   kind: z.nativeEnum(PaymentMethodKind),
   accountName: z.string().trim().max(100).optional().nullable(),
   accountNumber: z.string().trim().max(100).optional().nullable(),
   instructions: z.string().trim().max(1000).optional().nullable(),
-  isCustomerSelectable: z.boolean().default(true),
-  isActive: z.boolean().default(true),
-  sortOrder: z.coerce.number().int().default(0),
+  isCustomerSelectable: z.boolean(),
+  isActive: z.boolean(),
+  sortOrder: z.coerce.number().int(),
+};
+
+export const paymentMethodSchema = z.object({
+  ...paymentMethodBase,
+  isCustomerSelectable: paymentMethodBase.isCustomerSelectable.default(true),
+  isActive: paymentMethodBase.isActive.default(true),
+  sortOrder: paymentMethodBase.sortOrder.default(0),
 });
+
+export const updatePaymentMethodSchema = z.object(paymentMethodBase).partial();
 

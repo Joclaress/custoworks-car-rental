@@ -11,6 +11,9 @@ import {
   destinationSchema,
   promotionSchema,
   quoteQuerySchema,
+  updateAdditionalFeeSchema,
+  updateDestinationSchema,
+  updatePromotionSchema,
   updateRateMatrixSchema,
 } from './pricing.schema';
 
@@ -61,6 +64,8 @@ export async function getPricelist(_req: Request, res: Response) {
       where: {
         isPublished: true,
         amount: { not: null },
+        vehicle: { deletedAt: null, isPublished: true },
+        destination: { deletedAt: null, isActive: true },
       },
       include: {
         destination: { select: { id: true, name: true, slug: true, sortOrder: true } },
@@ -157,7 +162,7 @@ export async function createDestination(req: Request, res: Response) {
 
 export async function updateDestination(req: Request, res: Response) {
   const id = String(req.params.id);
-  const data = parse(destinationSchema.partial(), req.body);
+  const data = parse(updateDestinationSchema, req.body);
 
   const updated = await prisma.destination.update({
     where: { id },
@@ -274,14 +279,16 @@ export async function createAdditionalFee(req: Request, res: Response) {
   const code = data.code || `${baseCode}_${Date.now().toString().slice(-4)}`;
   const fee = await prisma.additionalFee.create({ data: { ...data, code } });
   await audit({ actorId: req.user!.id, action: 'fee.create', entityType: 'additional_fee', entityId: fee.id, req });
+  invalidateCache();
   res.status(201).json({ fee });
 }
 
 export async function updateAdditionalFee(req: Request, res: Response) {
   const id = String(req.params.id);
-  const data = parse(additionalFeeSchema.partial(), req.body);
+  const data = parse(updateAdditionalFeeSchema, req.body);
   const fee = await prisma.additionalFee.update({ where: { id }, data });
   await audit({ actorId: req.user!.id, action: 'fee.update', entityType: 'additional_fee', entityId: fee.id, req });
+  invalidateCache();
   res.json({ fee });
 }
 
@@ -292,6 +299,7 @@ export async function deleteAdditionalFee(req: Request, res: Response) {
     data: { deletedAt: new Date(), isActive: false },
   });
   await audit({ actorId: req.user!.id, action: 'fee.delete', entityType: 'additional_fee', entityId: fee.id, req });
+  invalidateCache();
   res.json({ ok: true, id, message: `Fee "${fee.name}" deleted` });
 }
 
@@ -318,7 +326,7 @@ export async function createPromotion(req: Request, res: Response) {
 
 export async function updatePromotion(req: Request, res: Response) {
   const id = String(req.params.id);
-  const data = parse(promotionSchema.partial(), req.body);
+  const data = parse(updatePromotionSchema, req.body);
   const promo = await prisma.promotion.update({
     where: { id },
     data: {

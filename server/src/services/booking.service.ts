@@ -135,16 +135,17 @@ export async function bookingFinancials(db: Tx | typeof prisma, booking: Pick<Bo
 // Create / update drafts
 // ---------------------------------------------------------------------------
 export interface DraftInput extends QuoteInput {
+  deliveryAddress?: string | null;
   customer?: Partial<CustomerInfo>;
 }
 export interface CustomerInfo {
   customerName: string;
   customerEmail: string;
   customerPhone: string;
-  customerAddress: string;
-  emergencyContactName: string;
-  emergencyContactPhone: string;
-  purpose: string;
+  customerAddress: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  purpose: string | null;
 }
 
 function pricingData(q: Quote) {
@@ -244,6 +245,7 @@ export async function createDraft(userId: string, input: DraftInput) {
             emergencyContactPhone: c.emergencyContactPhone ? cleanWin1252(c.emergencyContactPhone) : user.profile?.emergencyContactPhone ?? null,
             purpose: c.purpose ? cleanWin1252(c.purpose) : null,
             pickupMethod: input.pickupMethod ?? 'OFFICE',
+            deliveryAddress: (input.pickupMethod ?? 'OFFICE') === 'DELIVERY' && input.deliveryAddress ? cleanWin1252(input.deliveryAddress) : null,
             ...pricingData(quote),
           },
         });
@@ -299,14 +301,17 @@ export async function updateDraft(
         const scheduleChanged =
           merged.pickupAt.getTime() !== b.pickupAt.getTime() || merged.returnAt.getTime() !== b.returnAt.getTime();
         if (scheduleChanged) assertSchedule(merged.pickupAt, merged.returnAt, settings.booking.minLeadHours);
-        if (scheduleChanged || (b.holdExpiresAt && b.holdExpiresAt < new Date()))
-          await lockAndAssertAvailable(tx, { ...merged, excludeBookingId: b.id });
+        if (scheduleChanged || (b.holdExpiresAt && b.holdExpiresAt < new Date())) {
+          const assigned = await lockAndAssertAvailable(tx, { ...merged, excludeBookingId: b.id });
+          merged.vehicleId = assigned.id;
+        }
 
         const quote = await calculateQuote(merged, tx);
         const c = input.customer ?? {};
         const updated = await tx.booking.update({
           where: { id: b.id },
           data: {
+            vehicleId: merged.vehicleId,
             destinationId: merged.destinationId,
             rentalType: merged.rentalType,
             pickupAt: merged.pickupAt,
@@ -314,13 +319,13 @@ export async function updateDraft(
             pickupMethod: merged.pickupMethod,
             deliveryAddress: merged.pickupMethod === 'DELIVERY' ? (input.deliveryAddress ?? b.deliveryAddress) : null,
             holdExpiresAt: new Date(Date.now() + settings.booking.draftHoldMinutes * 60_000), // refresh hold
-            ...(c.customerName !== undefined && { customerName: c.customerName }),
-            ...(c.customerEmail !== undefined && { customerEmail: c.customerEmail }),
-            ...(c.customerPhone !== undefined && { customerPhone: c.customerPhone }),
-            ...(c.customerAddress !== undefined && { customerAddress: c.customerAddress }),
-            ...(c.emergencyContactName !== undefined && { emergencyContactName: c.emergencyContactName }),
-            ...(c.emergencyContactPhone !== undefined && { emergencyContactPhone: c.emergencyContactPhone }),
-            ...(c.purpose !== undefined && { purpose: c.purpose }),
+            ...(c.customerName !== undefined && { customerName: cleanWin1252(c.customerName) }),
+            ...(c.customerEmail !== undefined && { customerEmail: cleanWin1252(c.customerEmail) }),
+            ...(c.customerPhone !== undefined && { customerPhone: cleanWin1252(c.customerPhone) }),
+            ...(c.customerAddress !== undefined && { customerAddress: c.customerAddress ? cleanWin1252(c.customerAddress) : null }),
+            ...(c.emergencyContactName !== undefined && { emergencyContactName: c.emergencyContactName ? cleanWin1252(c.emergencyContactName) : null }),
+            ...(c.emergencyContactPhone !== undefined && { emergencyContactPhone: c.emergencyContactPhone ? cleanWin1252(c.emergencyContactPhone) : null }),
+            ...(c.purpose !== undefined && { purpose: c.purpose ? cleanWin1252(c.purpose) : null }),
             ...pricingData(quote),
           },
         });
@@ -348,10 +353,6 @@ export async function submitDraft(userId: string | null, bookingId: string, ip?:
           ['customerName', 'full name'],
           ['customerEmail', 'email address'],
           ['customerPhone', 'mobile number'],
-          ['customerAddress', 'complete address'],
-          ['emergencyContactName', 'emergency contact name'],
-          ['emergencyContactPhone', 'emergency contact number'],
-          ['purpose', 'purpose of rental'],
         ] as const
       ).filter(([k]) => !b[k]);
       if (missing.length) throw AppError.unprocessable(`Please provide your ${missing.map((m) => m[1]).join(', ')}`);

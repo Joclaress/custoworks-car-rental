@@ -77,8 +77,8 @@ export const PartnerDispatchModal: React.FC<PartnerDispatchModalProps> = ({ book
       ``,
       `💰 **FINANCIAL BREAKDOWN**:`,
       `• Total Customer Rental: ₱${totalAmount.toLocaleString()}`,
-      `• 💵 **80% Partner Net Payout: ₱${partnerNetPayout.toLocaleString()}**`,
-      `• Custoworks Management Fee (20%): ₱${custoFee.toLocaleString()}`,
+      `• 💵 **${partnerSplitPct}% Partner Net Payout: ₱${partnerNetPayout.toLocaleString()}**`,
+      `• Custoworks Management Fee (${100 - partnerSplitPct}%): ₱${custoFee.toLocaleString()}`,
       `• ₱1,000 Reservation Fee: Already Collected by Custoworks ✅`,
       ``,
       `🔒 **Security & Verification**:`,
@@ -170,7 +170,7 @@ export const PartnerDispatchModal: React.FC<PartnerDispatchModalProps> = ({ book
               <span className="text-[9px] text-slate-500">Paid upon turnover/completion</span>
             </div>
             <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-700/40">
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Custoworks Fee (20%)</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Custoworks Fee ({100 - partnerSplitPct}%)</span>
               <span className="text-sm font-black text-blue-400 block mt-0.5">
                 ₱{custoFee.toLocaleString()}
               </span>

@@ -90,6 +90,12 @@ export const AdminDailyDispatchSchedule: React.FC<AdminDailyDispatchScheduleProp
     return phone.replace(/[^0-9+]/g, '');
   };
 
+  const toWhatsAppNumber = (phone?: string) => {
+    const digits = cleanPhone(phone).replace(/^\+/, '');
+    if (digits.startsWith('09') && digits.length === 11) return `63${digits.slice(1)}`;
+    return digits;
+  };
+
   const formatTimeOnly = (dateStr: string) => {
     try {
       return format(new Date(dateStr), 'hh:mm a');
@@ -364,7 +370,7 @@ export const AdminDailyDispatchSchedule: React.FC<AdminDailyDispatchScheduleProp
                                   Call
                                 </a>
                                 <a
-                                  href={`https://wa.me/${phone.replace(/^\+/, '')}`}
+                                  href={`https://wa.me/${toWhatsAppNumber(b.customerPhone)}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="text-[11px] text-emerald-400 hover:underline font-bold ml-0.5 bg-slate-800 px-1.5 py-0.5 rounded"

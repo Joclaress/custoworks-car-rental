@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { api } from '../lib/api';
 import {
   Sparkles,
   ChevronLeft,
@@ -296,9 +297,21 @@ export const MapRouteAdsCarousel: React.FC = () => {
               </div>
             ) : (
               <form
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
-                  setInquirySent(true);
+                  try {
+                    await api.post('/sponsors/inquire', {
+                      businessName: inquiryBusinessName.trim(),
+                      contactPerson: inquiryBusinessName.trim(),
+                      phone: inquiryPhone.trim(),
+                      category: 'HOTEL',
+                      placementSlot: inquirySlot || 'Route Ad Banner',
+                      notes: `Route Ad Inquiry for slot: ${inquirySlot}`,
+                    });
+                    setInquirySent(true);
+                  } catch (err: any) {
+                    alert(err?.message || 'Unable to submit inquiry. Please call 0961 722 5326.');
+                  }
                 }}
                 className="space-y-3 text-xs"
               >

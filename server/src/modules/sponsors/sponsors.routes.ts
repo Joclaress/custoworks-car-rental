@@ -232,8 +232,12 @@ sponsorRoutes.patch('/admin/:id/adjust-days', authenticate, requireStaff, async 
   try {
     const id = String(req.params.id);
     const { daysRemaining, subscriptionType, newExpiryDate } = req.body;
+    const parsedDays =
+      daysRemaining !== undefined && daysRemaining !== null && daysRemaining !== ''
+        ? Number(daysRemaining)
+        : undefined;
     const updated = await adjustSponsorDays(id, {
-      daysRemaining: typeof daysRemaining === 'number' ? daysRemaining : Number(daysRemaining),
+      daysRemaining: parsedDays !== undefined && Number.isFinite(parsedDays) ? parsedDays : undefined,
       subscriptionType,
       newExpiryDate,
     });

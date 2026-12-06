@@ -14,6 +14,7 @@ import {
   recordPaymentSchema,
   rejectPaymentSchema,
   submitPaymentSchema,
+  updatePaymentMethodSchema,
 } from './payments.schema';
 
 export async function listPublicPaymentMethods(_req: Request, res: Response) {
@@ -41,7 +42,7 @@ export async function createPaymentMethod(req: Request, res: Response) {
 
 export async function updatePaymentMethod(req: Request, res: Response) {
   const id = String(req.params.id);
-  const data = parse(paymentMethodSchema.partial(), req.body);
+  const data = parse(updatePaymentMethodSchema, req.body);
   const method = await prisma.paymentMethod.update({ where: { id }, data });
   await audit({ actorId: req.user!.id, action: 'payment_method.update', entityType: 'payment_method', entityId: method.id, req });
   res.json({ method });
@@ -145,12 +146,23 @@ export async function adminRecordPayment(req: Request, res: Response) {
 }
 
 export async function adminListPayments(req: Request, res: Response) {
-  const { status, type, search, page = 1, pageSize = 20 } = req.query;
-  const { skip, take } = paginate({ page, pageSize });
+  const { status, type, search } = req.query;
+  const { skip, take, page, pageSize } = paginate({ page: req.query.page, pageSize: req.query.pageSize });
+
+  const VALID_STATUSES = ['PENDING_VERIFICATION', 'APPROVED', 'REJECTED', 'FAILED'];
+  const VALID_TYPES = ['RESERVATION_FEE', 'RENTAL_BALANCE', 'SECURITY_DEPOSIT', 'SECURITY_DEPOSIT_REFUND', 'ADDITIONAL_CHARGE', 'REFUND'];
 
   const where: any = {};
-  if (status) where.status = String(status);
-  if (type) where.type = String(type);
+  if (status) {
+    const s = String(status);
+    if (!VALID_STATUSES.includes(s)) throw AppError.badRequest(`Invalid payment status: ${s}`);
+    where.status = s;
+  }
+  if (type) {
+    const t = String(type);
+    if (!VALID_TYPES.includes(t)) throw AppError.badRequest(`Invalid payment type: ${t}`);
+    where.type = t;
+  }
   if (search) {
     where.OR = [
       { referenceNumber: { contains: String(search), mode: 'insensitive' } },
@@ -185,7 +197,7 @@ export async function adminListPayments(req: Request, res: Response) {
 
   res.json({
     payments,
-    pagination: { page: Number(page), pageSize: Number(pageSize), total, totalPages: Math.ceil(total / Number(pageSize)) },
+    pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
   });
 }
 
