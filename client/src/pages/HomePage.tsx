@@ -51,6 +51,7 @@ export const HomePage: React.FC = () => {
 
   // Compact Info Tabs ("How It Works")
   const [activeGuideTab, setActiveGuideTab] = useState<'steps' | 'requirements' | 'policies'>('steps');
+  const [rateGuideMode, setRateGuideMode] = useState<'SELF_DRIVE' | 'WITH_DRIVER'>('SELF_DRIVE');
   const [checklist, setChecklist] = useState({
     license: true,
     ltms: true,
@@ -144,13 +145,13 @@ export const HomePage: React.FC = () => {
       ? displayedFleet
       : displayedFleet.filter((v) => v.category === selectedCategory);
 
-  const getDynamicRatesForDestination = (destId: string) => {
+  const getDynamicRatesForDestination = (destId: string, mode: 'SELF_DRIVE' | 'WITH_DRIVER' = rateGuideMode) => {
     const sedanIds = vehicles.filter((v) => v.category === 'SEDAN').map((v) => v.id);
     const sedan12 = rateGuideRates.filter(
       (r) =>
         sedanIds.includes(r.vehicleId) &&
         r.destinationId === destId &&
-        r.rentalType === 'SELF_DRIVE' &&
+        r.rentalType === mode &&
         r.duration === 'HOURS_12' &&
         r.amount != null
     );
@@ -158,7 +159,7 @@ export const HomePage: React.FC = () => {
       (r) =>
         sedanIds.includes(r.vehicleId) &&
         r.destinationId === destId &&
-        r.rentalType === 'SELF_DRIVE' &&
+        r.rentalType === mode &&
         r.duration === 'HOURS_24' &&
         r.amount != null
     );
@@ -168,7 +169,7 @@ export const HomePage: React.FC = () => {
       (r) =>
         suvIds.includes(r.vehicleId) &&
         r.destinationId === destId &&
-        r.rentalType === 'SELF_DRIVE' &&
+        r.rentalType === mode &&
         r.duration === 'HOURS_12' &&
         r.amount != null
     );
@@ -176,7 +177,7 @@ export const HomePage: React.FC = () => {
       (r) =>
         suvIds.includes(r.vehicleId) &&
         r.destinationId === destId &&
-        r.rentalType === 'SELF_DRIVE' &&
+        r.rentalType === mode &&
         r.duration === 'HOURS_24' &&
         r.amount != null
     );
@@ -186,7 +187,7 @@ export const HomePage: React.FC = () => {
       (r) =>
         vanIds.includes(r.vehicleId) &&
         r.destinationId === destId &&
-        r.rentalType === 'WITH_DRIVER' &&
+        r.rentalType === mode &&
         r.duration === 'HOURS_12' &&
         r.amount != null
     );
@@ -194,7 +195,7 @@ export const HomePage: React.FC = () => {
       (r) =>
         vanIds.includes(r.vehicleId) &&
         r.destinationId === destId &&
-        r.rentalType === 'WITH_DRIVER' &&
+        r.rentalType === mode &&
         r.duration === 'HOURS_24' &&
         r.amount != null
     );
@@ -232,6 +233,27 @@ export const HomePage: React.FC = () => {
   };
 
   const readyCount = Object.values(checklist).filter(Boolean).length;
+
+  // Live dynamic rates for Hero & Service summary cards (synced with Admin Pricing Matrix)
+  const biaDest = destinations.find((d) => d.slug === 'bicol-intl-airport' || d.name.toLowerCase().includes('bicol international'));
+  const getLiveCategoryRate = (category: string, destId: string | undefined, rt: 'SELF_DRIVE' | 'WITH_DRIVER', dur: 'HOURS_12' | 'HOURS_24', fallback: number) => {
+    if (!destId) return fallback;
+    const catIds = vehicles.filter((v) => v.category === category).map((v) => v.id);
+    const matches = rateGuideRates
+      .filter((r) => catIds.includes(r.vehicleId) && r.destinationId === destId && r.rentalType === rt && r.duration === dur && r.amount != null)
+      .map((r) => Number(r.amount))
+      .filter((a) => !Number.isNaN(a) && a > 0);
+    return matches.length > 0 ? Math.min(...matches) : fallback;
+  };
+  const liveBiaSedan = getLiveCategoryRate('SEDAN', biaDest?.id, 'WITH_DRIVER', 'HOURS_24', 4500);
+  const liveBiaSuv = getLiveCategoryRate('SUV_MPV', biaDest?.id, 'WITH_DRIVER', 'HOURS_24', 6000);
+  const liveBiaVan = getLiveCategoryRate('VAN', biaDest?.id, 'WITH_DRIVER', 'HOURS_24', 7500);
+  const lowestSelfDrive12 = (() => {
+    const nums = vehicles
+      .map((v) => Number((v.startingRates as any)?.SELF_DRIVE_12 || v.startingRates?.SELF_DRIVE || 0))
+      .filter((n) => n > 0);
+    return nums.length > 0 ? Math.min(...nums) : 1500;
+  })();
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -419,15 +441,15 @@ export const HomePage: React.FC = () => {
                     <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 space-y-2 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="text-slate-600 font-medium">Naga ⇄ BIA Airport (Sedan)</span>
-                        <span className="font-extrabold text-slate-900">₱4,500</span>
+                        <span className="font-extrabold text-slate-900">₱{liveBiaSedan.toLocaleString('en-PH')}</span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-600 font-medium">Naga ⇄ BIA Airport (Innova)</span>
-                        <span className="font-extrabold text-slate-900">₱6,000</span>
+                        <span className="text-slate-600 font-medium">Naga ⇄ BIA Airport (Innova / MPV)</span>
+                        <span className="font-extrabold text-slate-900">₱{liveBiaSuv.toLocaleString('en-PH')}</span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-slate-600 font-medium">Naga ⇄ BIA Airport (15-Seat Van)</span>
-                        <span className="font-extrabold text-slate-900">₱7,500</span>
+                        <span className="font-extrabold text-slate-900">₱{liveBiaVan.toLocaleString('en-PH')}</span>
                       </div>
                     </div>
 
@@ -538,7 +560,7 @@ export const HomePage: React.FC = () => {
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-blue bg-blue-100/80 px-3 py-1 rounded-full">
                     <Car className="w-3.5 h-3.5" /> Self-Drive Rental
                   </span>
-                  <span className="text-xs font-bold text-slate-500">From ₱1,500 / 12h</span>
+                  <span className="text-xs font-bold text-slate-500">From ₱{lowestSelfDrive12.toLocaleString('en-PH')} / 12h</span>
                 </div>
 
                 <div>
@@ -598,7 +620,9 @@ export const HomePage: React.FC = () => {
                   </li>
                   <li className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Official BIA Airport pickup/drop: Sedan ₱4.5k · Innova ₱6k · Van ₱7.5k</span>
+                    <span>
+                      Official BIA Airport pickup/drop: Sedan ₱{liveBiaSedan.toLocaleString('en-PH')} · MPV/Innova ₱{liveBiaSuv.toLocaleString('en-PH')} · Van ₱{liveBiaVan.toLocaleString('en-PH')}
+                    </span>
                   </li>
                   <li className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -883,13 +907,39 @@ export const HomePage: React.FC = () => {
                 Live rates synced directly with our Naga dispatch system. Weekly and monthly discounts available.
               </p>
             </div>
-            <Link
-              to="/rates#calculator"
-              className="inline-flex items-center gap-2 bg-brand-navy hover:bg-slate-800 text-white font-bold text-xs px-5 py-3 rounded-xl transition-all self-start md:self-auto"
-            >
-              <span>Open Full Rate Calculator</span>
-              <ChevronRight className="w-4 h-4" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
+              <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setRateGuideMode('SELF_DRIVE')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
+                    rateGuideMode === 'SELF_DRIVE'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Self-Drive
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRateGuideMode('WITH_DRIVER')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
+                    rateGuideMode === 'WITH_DRIVER'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  With Driver
+                </button>
+              </div>
+              <Link
+                to="/rates#calculator"
+                className="inline-flex items-center gap-2 bg-brand-navy hover:bg-slate-800 text-white font-bold text-xs px-5 py-3 rounded-xl transition-all"
+              >
+                <span>Open Full Rate Calculator</span>
+                <ChevronRight className="w-4 h-4" />
+              </Link>
+            </div>
           </div>
 
           <div className="overflow-x-auto bg-white rounded-2xl border border-slate-200/90 shadow-soft">
@@ -901,7 +951,7 @@ export const HomePage: React.FC = () => {
                   <th className="py-3.5 px-4">Sedan (24h)</th>
                   <th className="py-3.5 px-4">SUV / MPV (12h)</th>
                   <th className="py-3.5 px-4">SUV / MPV (24h)</th>
-                  <th className="py-3.5 px-4">Van NV350 (With Driver)</th>
+                  <th className="py-3.5 px-4">Van NV350 ({rateGuideMode === 'SELF_DRIVE' ? 'Self-Drive' : 'With Driver'})</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">

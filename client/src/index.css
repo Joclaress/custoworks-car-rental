@@ -87,11 +87,14 @@ textarea {
   color: #0f172a;
 }
 
-/* Inputs on dark backgrounds keep light text */
-.bg-slate-950 input,
-.bg-slate-900 input,
-.bg-slate-850 input,
-.bg-slate-800 input,
+/* Inputs on dark backgrounds (and inside Admin Console) keep bright crisp text */
+.admin-console input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.admin-console select,
+.admin-console textarea,
+.bg-slate-950 input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.bg-slate-900 input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.bg-slate-850 input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.bg-slate-800 input:not([type='checkbox']):not([type='radio']):not([type='file']),
 .bg-slate-950 select,
 .bg-slate-900 select,
 .bg-slate-850 select,
@@ -100,28 +103,39 @@ textarea {
 .bg-slate-900 textarea,
 .bg-slate-850 textarea,
 .bg-slate-800 textarea {
-  color: #f8fafc;
+  color: #f8fafc !important;
 }
 
-/* When inside any white or light container or modal, inputs MUST have high-contrast black text */
-.bg-white input:not([type='checkbox']):not([type='radio']):not([type='file']),
-.bg-white select,
-.bg-white textarea,
-.bg-slate-50 input:not([type='checkbox']):not([type='radio']):not([type='file']),
-.bg-slate-50 select,
-.bg-slate-50 textarea,
-.bg-slate-100 input:not([type='checkbox']):not([type='radio']):not([type='file']),
-.bg-slate-100 select,
-.bg-slate-100 textarea {
+.admin-console input::placeholder,
+.admin-console textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* When inside any white or light container/modal (excluding body itself), inputs MUST have high-contrast dark text */
+div.bg-white input:not([type='checkbox']):not([type='radio']):not([type='file']),
+div.bg-white select,
+div.bg-white textarea,
+form.bg-white input:not([type='checkbox']):not([type='radio']):not([type='file']),
+form.bg-white select,
+form.bg-white textarea,
+section.bg-white input:not([type='checkbox']):not([type='radio']):not([type='file']),
+section.bg-white select,
+section.bg-white textarea,
+div.bg-slate-50 input:not([type='checkbox']):not([type='radio']):not([type='file']),
+div.bg-slate-50 select,
+div.bg-slate-50 textarea,
+div.bg-slate-100 input:not([type='checkbox']):not([type='radio']):not([type='file']),
+div.bg-slate-100 select,
+div.bg-slate-100 textarea {
   color: #0f172a !important;
 }
 
-.bg-white input::placeholder,
-.bg-white textarea::placeholder,
-.bg-slate-50 input::placeholder,
-.bg-slate-50 textarea::placeholder,
-.bg-slate-100 input::placeholder,
-.bg-slate-100 textarea::placeholder {
+div.bg-white input::placeholder,
+div.bg-white textarea::placeholder,
+div.bg-slate-50 input::placeholder,
+div.bg-slate-50 textarea::placeholder,
+div.bg-slate-100 input::placeholder,
+div.bg-slate-100 textarea::placeholder {
   color: #64748b !important;
 }
 

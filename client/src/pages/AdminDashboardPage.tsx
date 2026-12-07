@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { api } from '../lib/api';
+import { api, clearClientCache } from '../lib/api';
 import { Booking, Vehicle, Payment, Destination, PaymentMethod } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { InteractiveCalendar } from '../components/InteractiveCalendar';
@@ -961,7 +961,15 @@ export const AdminDashboardPage: React.FC = () => {
       }
 
       await api.put(`/pricing/matrix/${matrixVehicleId}`, { rates: payloadRates });
-      alert('Official rates saved and published successfully!');
+      clearClientCache();
+      // Refresh local rate matrix so UI mirrors saved DB state immediately
+      const refreshed = await api.get<{ vehicle: Vehicle; destinations: Destination[]; rates: any[] }>(
+        `/pricing/matrix/${matrixVehicleId}`,
+        { forceRefresh: true }
+      );
+      setMatrixRates(refreshed.rates || []);
+      setMatrixDestinations(refreshed.destinations || []);
+      alert('Official rates saved and published successfully! Front page & calculator are now updated.');
     } catch (err: any) {
       alert(err.message || 'Failed to update rates');
     }
@@ -1809,8 +1817,8 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
               <div className="overflow-x-auto">
                 <div className="sm:hidden px-3.5 py-1.5 bg-slate-800/80 border-b border-slate-700/60 text-[10px] text-slate-300 font-semibold flex items-center justify-between">
-                  <span>📱 Customer Bookings</span>
-                  <span className="text-blue-400">👈 Swipe to view status 👉</span>
+                  <span>Official Rates Matrix</span>
+                  <span className="text-blue-400">Scroll horizontally →</span>
                 </div>
                 <table className="w-full text-left text-xs min-w-[650px]">
                   <thead className="bg-slate-850 border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
@@ -2418,8 +2426,8 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl overflow-hidden">
               <div className="overflow-x-auto">
                 <div className="sm:hidden px-3.5 py-1.5 bg-slate-800/80 border-b border-slate-700/60 text-[10px] text-slate-300 font-semibold flex items-center justify-between">
-                  <span>📱 Customer Bookings</span>
-                  <span className="text-blue-400">👈 Swipe to view status 👉</span>
+                  <span>Official Rates Matrix</span>
+                  <span className="text-blue-400">Scroll horizontally →</span>
                 </div>
                 <table className="w-full text-left text-xs min-w-[650px]">
                   <thead className="bg-slate-850/90 border-b border-slate-800 font-bold text-slate-400 uppercase tracking-wider text-[11px]">
