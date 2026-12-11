@@ -70,7 +70,8 @@ async function sendViaResend(
   text: string,
   attachments?: Array<{ filename: string; content?: any; path?: string; contentType?: string }>,
   cc?: string | string[],
-  replyTo?: string
+  replyTo?: string,
+  bcc?: string | string[]
 ) {
   const apiKey = env.RESEND_API_KEY || process.env.RESEND_API_KEY;
   if (!apiKey) return null;
@@ -108,6 +109,10 @@ async function sendViaResend(
     ? (Array.isArray(cc) ? cc.map((c) => String(c).trim()).filter(Boolean) : [String(cc).trim()].filter(Boolean))
     : undefined;
 
+  const bccArray = bcc
+    ? (Array.isArray(bcc) ? bcc.map((b) => String(b).trim()).filter(Boolean) : [String(bcc).trim()].filter(Boolean))
+    : undefined;
+
   const sendResendRequest = async (sender: string) => {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -119,6 +124,7 @@ async function sendViaResend(
         from: sender,
         to: toArray,
         cc: ccArray && ccArray.length > 0 ? ccArray : undefined,
+        bcc: bccArray && bccArray.length > 0 ? bccArray : undefined,
         reply_to: replyTo || undefined,
         subject,
         html,
@@ -158,7 +164,8 @@ export async function sendEmail(
   text: string,
   attachments?: Array<{ filename: string; content?: any; path?: string; contentType?: string }>,
   cc?: string | string[],
-  replyTo?: string
+  replyTo?: string,
+  bcc?: string | string[]
 ) {
   const toList = (Array.isArray(to) ? to : [to]).map((addr) => String(addr).trim()).filter(Boolean);
   const toHeader = toList.join(', ');
@@ -167,7 +174,7 @@ export async function sendEmail(
   // 1. Try Resend HTTP API first if configured (100% immune to cloud SMTP port blocking)
   if (env.RESEND_API_KEY || process.env.RESEND_API_KEY) {
     try {
-      const resendResult = await sendViaResend(toList, subject, html, text, attachments, cc, replyTo);
+      const resendResult = await sendViaResend(toList, subject, html, text, attachments, cc, replyTo, bcc);
       if (resendResult) return resendResult;
     } catch (resendErr: any) {
       resendErrorMessage = resendErr?.message || String(resendErr);
@@ -183,6 +190,7 @@ export async function sendEmail(
       from: env.MAIL_FROM,
       to: toHeader,
       cc,
+      bcc,
       replyTo,
       subject,
       html,

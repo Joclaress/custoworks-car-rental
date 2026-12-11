@@ -628,7 +628,7 @@ export async function sendQuotationEmail(quotation: Quotation): Promise<{ succes
 
       <div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 16px; font-size: 12px; color: #64748b;">
         <p style="margin: 2px 0;">To accept this quotation or block your dates, reply to this email or call/text <strong>0961 722 5326</strong> / <strong>0995 382 7972</strong>.</p>
-        <p style="margin: 2px 0;">Payment Methods: <strong>GCash (Primary: 0961 722 5326 / Secondary: 0995 382 7972)</strong>, Maya, BPI, BDO Bank Transfer</p>
+        <p style="margin: 2px 0;">Payment Methods (Jericho Oclares): <strong>GCash: 09953827972</strong> · <strong>BDO: 0051 6059 4036</strong> · <strong>UnionBank: 109454164129</strong></p>
         <p style="margin: 3px 0;"><a href="https://www.facebook.com/CustoWorkss" style="color: #2563eb; font-weight: bold; text-decoration: none;">Facebook Page: facebook.com/CustoWorkss</a></p>
         <p style="margin: 8px 0 0; font-weight: bold; color: #1e3a8a;">Custoworks Car Rental Services</p>
         <p style="margin: 2px 0 0; font-size: 11px; color: #94a3b8;">Carnation Street CBD II Brgy Triangulo (Beside SM), Naga City, Philippines, 4400</p>
@@ -647,13 +647,21 @@ export async function sendQuotationEmail(quotation: Quotation): Promise<{ succes
     : undefined;
 
   try {
+    const ownerEmail = 'custoworks1@gmail.com';
+    const ccClean = quotation.ccEmail ? quotation.ccEmail.trim() : undefined;
+    const alreadyToOrCc =
+      quotation.customerEmail.toLowerCase().includes(ownerEmail) ||
+      Boolean(ccClean && ccClean.toLowerCase().includes(ownerEmail));
+
     await sendEmail(
       quotation.customerEmail,
       subject,
       html,
-      `Custoworks Rental Quotation #${quotation.id}\nPrepared for: ${quotation.customerName}\nVehicle: ${quotation.vehicleName}\nTotal: PHP ${quotation.totalRentalAmount}\nReservation Fee: PHP ${quotation.reservationFee}\nHotlines: 0961 722 5326 / 0995 382 7972\nEmail: custoworks1@gmail.com\n\nPlease find your official quotation PDF attached.`,
+      `Custoworks Rental Quotation #${quotation.id}\nPrepared for: ${quotation.customerName}\nVehicle: ${quotation.vehicleName}\nTotal: PHP ${quotation.totalRentalAmount}\nReservation Fee: PHP ${quotation.reservationFee}\nPayment (Jericho Oclares): GCash 09953827972 | BDO 0051 6059 4036 | UnionBank 109454164129\nHotlines: 0961 722 5326 / 0995 382 7972\nEmail: custoworks1@gmail.com\n\nPlease find your official quotation PDF attached.`,
       attachments,
-      quotation.ccEmail ? quotation.ccEmail.trim() : undefined
+      ccClean,
+      ownerEmail,
+      alreadyToOrCc ? undefined : ownerEmail
     );
     return { success: true };
   } catch (err: any) {
