@@ -91,11 +91,16 @@ async function sendViaResend(
     };
   });
 
-  let fromSender = process.env.RESEND_FROM || env.MAIL_FROM;
-  // If sending only to registered owner test email without a verified domain sender, allow sandbox sender
-  if (toArray.every((addr) => addr.toLowerCase().includes('jerichooclares009@gmail.com')) && !process.env.RESEND_FROM) {
-    fromSender = 'Custoworks Car Rental <onboarding@resend.dev>';
-  } else if (!fromSender || fromSender.includes('custowrokscarrental.online')) {
+  let fromSender = (process.env.RESEND_FROM || env.MAIL_FROM || '').trim();
+  const lowerFrom = fromSender.toLowerCase();
+  const hasInvalidResendFrom =
+    !fromSender ||
+    lowerFrom.includes('custowrokscarrental.online') ||
+    lowerFrom.includes('@gmail.com') ||
+    lowerFrom.includes('@yahoo.com') ||
+    lowerFrom.includes('@outlook.com');
+
+  if (hasInvalidResendFrom) {
     fromSender = 'Custoworks Car Rental <info@custoworkscarrental.online>';
   }
 
@@ -103,32 +108,47 @@ async function sendViaResend(
     ? (Array.isArray(cc) ? cc.map((c) => String(c).trim()).filter(Boolean) : [String(cc).trim()].filter(Boolean))
     : undefined;
 
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: fromSender,
-      to: toArray,
-      cc: ccArray && ccArray.length > 0 ? ccArray : undefined,
-      reply_to: replyTo || undefined,
-      subject,
-      html,
-      text,
-      attachments: resendAttachments && resendAttachments.length > 0 ? resendAttachments : undefined,
-    }),
-  });
+  const sendResendRequest = async (sender: string) => {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: sender,
+        to: toArray,
+        cc: ccArray && ccArray.length > 0 ? ccArray : undefined,
+        reply_to: replyTo || undefined,
+        subject,
+        html,
+        text,
+        attachments: resendAttachments && resendAttachments.length > 0 ? resendAttachments : undefined,
+      }),
+    });
 
-  if (!res.ok) {
-    const errorJson: any = await res.json().catch(() => ({}));
-    throw new Error(`Resend API error: ${errorJson.message || res.statusText}`);
+    if (!res.ok) {
+      const errorJson: any = await res.json().catch(() => ({}));
+      throw new Error(`Resend API error (from=${sender}): ${errorJson.message || res.statusText}`);
+    }
+
+    const data: any = await res.json();
+    console.log(`📧 [resend:sent] from=${sender} to=${toArray.join(',')} cc=${ccArray?.join(',') || 'none'} subject="${subject}" messageId=${data.id}`);
+    return { messageId: data.id };
+  };
+
+  try {
+    return await sendResendRequest(fromSender);
+  } catch (err: any) {
+    // Fallback to onboarding@resend.dev ONLY when sending solely to the Resend sandbox owner address
+    if (
+      toArray.every((addr) => addr.toLowerCase().includes('jerichooclares009@gmail.com')) &&
+      !fromSender.includes('onboarding@resend.dev')
+    ) {
+      return await sendResendRequest('Custoworks Car Rental <onboarding@resend.dev>');
+    }
+    throw err;
   }
-
-  const data: any = await res.json();
-  console.log(`📧 [resend:sent] to=${toArray.join(',')} cc=${ccArray?.join(',') || 'none'} subject="${subject}" messageId=${data.id}`);
-  return { messageId: data.id };
 }
 
 export async function sendEmail(
@@ -142,6 +162,7 @@ export async function sendEmail(
 ) {
   const toList = (Array.isArray(to) ? to : [to]).map((addr) => String(addr).trim()).filter(Boolean);
   const toHeader = toList.join(', ');
+  let resendErrorMessage: string | null = null;
 
   // 1. Try Resend HTTP API first if configured (100% immune to cloud SMTP port blocking)
   if (env.RESEND_API_KEY || process.env.RESEND_API_KEY) {
@@ -149,7 +170,8 @@ export async function sendEmail(
       const resendResult = await sendViaResend(toList, subject, html, text, attachments, cc, replyTo);
       if (resendResult) return resendResult;
     } catch (resendErr: any) {
-      console.warn(`[email] Resend API failed (${resendErr?.message}), trying SMTP...`);
+      resendErrorMessage = resendErr?.message || String(resendErr);
+      console.warn(`[email] Resend API failed (${resendErrorMessage}), trying SMTP...`);
     }
   }
 
@@ -217,9 +239,13 @@ export async function sendEmail(
       }
     }
 
+    if (resendErrorMessage) {
+      throw new Error(resendErrorMessage);
+    }
+
     if (primaryMsg.includes('timeout') || primaryMsg.includes('Connection timeout')) {
       throw new Error(
-        'Connection timeout: Render cloud host is blocking outbound SMTP ports (465/587). Please configure RESEND_API_KEY in Render environment variables or send directly using Gmail / Mail App.'
+        'RESEND_API_KEY is not configured on this Render Web Service (and Render blocks outbound SMTP ports 465/587). Add RESEND_API_KEY to Render → custoworks-car-rental → Environment.'
       );
     }
 
