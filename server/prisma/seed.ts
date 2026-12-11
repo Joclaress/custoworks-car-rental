@@ -575,35 +575,35 @@ async function main() {
   }
   console.log('🏷️ Additional fees seeded');
 
-  // 6. Payment Methods (BPI, BDO, GCash, Cash)
+  // 6. Payment Methods (GCash, BDO, UnionBank, Cash)
   const paymentMethods = [
     {
       code: 'GCASH',
       name: 'GCash',
       kind: PaymentMethodKind.E_WALLET,
-      accountName: 'Custoworks Car Rental',
-      accountNumber: '0961 722 5326 / 0995 382 7972',
-      instructions: 'Send the PHP 1,000 reservation fee to our GCash account: Primary 0961 722 5326 | Secondary 0995 382 7972. Take a screenshot of the confirmation receipt and upload it below.',
+      accountName: 'Jericho Oclares',
+      accountNumber: '09953827972',
+      instructions: 'Send the PHP 1,000 reservation fee via GCash to Jericho Oclares (09953827972). Take a screenshot of the confirmation receipt and upload it below.',
       isCustomerSelectable: true,
       sortOrder: 1,
     },
     {
-      code: 'BPI',
-      name: 'BPI (Bank of the Philippine Islands)',
+      code: 'BDO',
+      name: 'BDO',
       kind: PaymentMethodKind.BANK_TRANSFER,
-      accountName: 'Custoworks Car Rental Services',
-      accountNumber: '1234-5678-90',
-      instructions: 'Transfer the PHP 1,000 reservation fee via BPI Online / InstaPay. Upload the screenshot showing the reference number and date.',
+      accountName: 'Jericho Oclares',
+      accountNumber: '0051 6059 4036',
+      instructions: 'Transfer the PHP 1,000 reservation fee via BDO Online / InstaPay to Jericho Oclares (0051 6059 4036). Upload the confirmation screenshot showing the reference number.',
       isCustomerSelectable: true,
       sortOrder: 2,
     },
     {
-      code: 'BDO',
-      name: 'BDO Unibank',
+      code: 'UNIONBANK',
+      name: 'UnionBank',
       kind: PaymentMethodKind.BANK_TRANSFER,
-      accountName: 'Custoworks Car Rental Services',
-      accountNumber: '0098-7654-3210',
-      instructions: 'Transfer the PHP 1,000 reservation fee via BDO Online / InstaPay. Upload the confirmation screenshot.',
+      accountName: 'Jericho Oclares',
+      accountNumber: '109454164129',
+      instructions: 'Transfer the PHP 1,000 reservation fee via UnionBank Online / InstaPay to Jericho Oclares (109454164129). Upload the confirmation screenshot showing the reference number.',
       isCustomerSelectable: true,
       sortOrder: 3,
     },
