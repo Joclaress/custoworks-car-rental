@@ -44,7 +44,7 @@ export async function register(req: Request, res: Response) {
   await audit({ actorId: user.id, action: 'auth.register', entityType: 'user', entityId: user.id, req });
   const refresh = await issueRefreshToken(user.id, meta(req));
   res.cookie(REFRESH_COOKIE, refresh.raw, cookieOpts(refresh.expiresAt));
-  res.status(201).json({ user: publicUser(user), accessToken: signAccessToken(user) });
+  res.status(201).json({ user: publicUser(user), accessToken: signAccessToken(user), refreshToken: refresh.raw });
 }
 
 export async function login(req: Request, res: Response) {
@@ -91,7 +91,7 @@ export async function login(req: Request, res: Response) {
 
     const refresh = await issueRefreshToken(user.id, meta(req));
     res.cookie(REFRESH_COOKIE, refresh.raw, cookieOpts(refresh.expiresAt));
-    return res.json({ user: publicUser(user), accessToken: signAccessToken(user) });
+    return res.json({ user: publicUser(user), accessToken: signAccessToken(user), refreshToken: refresh.raw });
   }
 
   // constant-ish time: always run bcrypt
@@ -100,20 +100,20 @@ export async function login(req: Request, res: Response) {
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   const refresh = await issueRefreshToken(user.id, meta(req));
   res.cookie(REFRESH_COOKIE, refresh.raw, cookieOpts(refresh.expiresAt));
-  res.json({ user: publicUser(user), accessToken: signAccessToken(user) });
+  res.json({ user: publicUser(user), accessToken: signAccessToken(user), refreshToken: refresh.raw });
 }
 
 export async function refresh(req: Request, res: Response) {
-  const raw = req.cookies?.[REFRESH_COOKIE];
+  const raw = req.cookies?.[REFRESH_COOKIE] || (typeof req.body?.refreshToken === 'string' ? req.body.refreshToken : undefined);
   if (!raw) throw AppError.unauthorized('No session');
   const r = await rotateRefreshToken(raw, meta(req));
   res.cookie(REFRESH_COOKIE, r.refresh.raw, cookieOpts(r.refresh.expiresAt));
   const user = await prisma.user.findUniqueOrThrow({ where: { id: r.user.id }, include: { profile: true } });
-  res.json({ user: publicUser(user), accessToken: r.accessToken });
+  res.json({ user: publicUser(user), accessToken: r.accessToken, refreshToken: r.refresh.raw });
 }
 
 export async function logout(req: Request, res: Response) {
-  const raw = req.cookies?.[REFRESH_COOKIE];
+  const raw = req.cookies?.[REFRESH_COOKIE] || (typeof req.body?.refreshToken === 'string' ? req.body.refreshToken : undefined);
   if (raw) await revokeRefreshToken(raw);
   res.clearCookie(REFRESH_COOKIE, {
     httpOnly: true,

@@ -86,9 +86,12 @@ function emitSlowEvent(isSlow: boolean) {
 
 class ApiService {
   private accessToken: string | null = null;
+  private refreshToken: string | null = null;
+  private refreshInFlight: Promise<string | null> | null = null;
 
   constructor() {
     this.accessToken = typeof localStorage !== 'undefined' ? localStorage.getItem('cw_access_token') : null;
+    this.refreshToken = typeof localStorage !== 'undefined' ? localStorage.getItem('cw_refresh_token') : null;
   }
 
   setToken(token: string | null) {
@@ -101,8 +104,54 @@ class ApiService {
     }
   }
 
+  setRefreshToken(token: string | null) {
+    this.refreshToken = token;
+    if (typeof localStorage === 'undefined') return;
+    if (token) {
+      localStorage.setItem('cw_refresh_token', token);
+    } else {
+      localStorage.removeItem('cw_refresh_token');
+    }
+  }
+
   getToken(): string | null {
     return this.accessToken;
+  }
+
+  getRefreshToken(): string | null {
+    return this.refreshToken;
+  }
+
+  private async tryRefreshSession(): Promise<string | null> {
+    if (this.refreshInFlight) return this.refreshInFlight;
+
+    this.refreshInFlight = (async () => {
+      try {
+        const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(this.refreshToken ? { refreshToken: this.refreshToken } : {}),
+        });
+        if (!refreshRes.ok) {
+          this.setToken(null);
+          this.setRefreshToken(null);
+          return null;
+        }
+        const data = await refreshRes.json();
+        if (data.accessToken) this.setToken(data.accessToken);
+        if (data.refreshToken) this.setRefreshToken(data.refreshToken);
+        return data.accessToken || null;
+      } catch {
+        this.setToken(null);
+        this.setRefreshToken(null);
+        return null;
+      } finally {
+        this.refreshInFlight = null;
+      }
+    })();
+
+    return this.refreshInFlight;
   }
 
   getFileUrl(path: string): string {
@@ -153,23 +202,12 @@ class ApiService {
       }
     }
 
-    // Handle token expiration & automatic refresh
-    if (response.status === 401 && this.accessToken) {
-      try {
-        const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
-          method: 'POST',
-          credentials: 'include',
-        });
-        if (refreshRes.ok) {
-          const data = await refreshRes.json();
-          this.setToken(data.accessToken);
-          headers.set('Authorization', `Bearer ${data.accessToken}`);
-          response = await fetch(url, { ...options, headers, credentials: 'include' });
-        } else {
-          this.setToken(null);
-        }
-      } catch {
-        this.setToken(null);
+    // Handle token expiration & automatic single-flight refresh (supports cross-site fallback token)
+    if (response.status === 401 && (this.accessToken || this.refreshToken) && !endpoint.includes('/auth/refresh')) {
+      const nextToken = await this.tryRefreshSession();
+      if (nextToken) {
+        headers.set('Authorization', `Bearer ${nextToken}`);
+        response = await fetch(url, { ...options, headers, credentials: 'include' });
       }
     }
 

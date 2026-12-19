@@ -15,8 +15,8 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((val) => (val && val.length >= 32 ? val : 'custoworks-jwt-refresh-secret-production-2026-naga-city-ph')),
-  JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
-  JWT_REFRESH_EXPIRES_DAYS: z.coerce.number().default(7),
+  JWT_ACCESS_EXPIRES_IN: z.string().default('30d'),
+  JWT_REFRESH_EXPIRES_DAYS: z.coerce.number().default(90),
   APP_TIMEZONE: z.string().default('Asia/Manila'),
   STORAGE_DRIVER: z.enum(['local', 'cloudinary']).default('local'),
   LOCAL_UPLOAD_DIR: z.string().default('./uploads'),

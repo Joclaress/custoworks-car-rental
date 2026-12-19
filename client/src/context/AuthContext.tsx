@@ -24,13 +24,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const res = await api.get<{ user: User }>('/auth/me');
         setUser(res.user);
       } else {
-        // Try refresh cookie
-        const res = await api.post<{ user: User; accessToken: string }>('/auth/refresh');
+        // Try refresh cookie or stored refresh token
+        const storedRefresh = api.getRefreshToken();
+        const res = await api.post<{ user: User; accessToken: string; refreshToken?: string }>(
+          '/auth/refresh',
+          storedRefresh ? { refreshToken: storedRefresh } : {}
+        );
         api.setToken(res.accessToken);
+        if (res.refreshToken) api.setRefreshToken(res.refreshToken);
         setUser(res.user);
       }
     } catch {
       api.setToken(null);
+      api.setRefreshToken(null);
       setUser(null);
     } finally {
       setLoading(false);
@@ -42,30 +48,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (email: string, password: string): Promise<User> => {
-    const res = await api.post<{ user: User; accessToken: string }>('/auth/login', { email, password });
+    const res = await api.post<{ user: User; accessToken: string; refreshToken?: string }>('/auth/login', {
+      email,
+      password,
+    });
     api.setToken(res.accessToken);
+    if (res.refreshToken) api.setRefreshToken(res.refreshToken);
     setUser(res.user);
     return res.user;
   };
 
   const register = async (fullName: string, email: string, phone: string, password: string) => {
-    const res = await api.post<{ user: User; accessToken: string }>('/auth/register', {
+    const res = await api.post<{ user: User; accessToken: string; refreshToken?: string }>('/auth/register', {
       fullName,
       email,
       phone,
       password,
     });
     api.setToken(res.accessToken);
+    if (res.refreshToken) api.setRefreshToken(res.refreshToken);
     setUser(res.user);
   };
 
   const logout = async () => {
     try {
-      await api.post('/auth/logout');
+      const storedRefresh = api.getRefreshToken();
+      await api.post('/auth/logout', storedRefresh ? { refreshToken: storedRefresh } : {});
     } catch {
       /* ignore */
     } finally {
       api.setToken(null);
+      api.setRefreshToken(null);
       setUser(null);
     }
   };
