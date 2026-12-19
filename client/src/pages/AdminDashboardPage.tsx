@@ -18,6 +18,8 @@ import {
   AdminWorkflowStepper,
 } from '../components/admin/AdminGuideDrawer';
 import { AdminCalendarAvailabilityPanel } from '../components/admin/AdminCalendarAvailabilityPanel';
+import { BookingActionModal } from '../components/admin/BookingActionModal';
+import { AdminBookingPipeline } from '../components/admin/AdminBookingPipeline';
 import { formatPeso, formatDate } from '../lib/utils';
 import {
   LayoutDashboard,
@@ -68,9 +70,22 @@ import {
 export const AdminDashboardPage: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<AdminTabId>('OVERVIEW');
+  const [activeTab, setActiveTab] = useState<AdminTabId>('BOOKINGS');
   const [syncingData, setSyncingData] = useState<boolean>(false);
   const [guideOpen, setGuideOpen] = useState<boolean>(false);
+  const [actionModalBookingId, setActionModalBookingId] = useState<string | null>(null);
+  const [bookingInitialStage, setBookingInitialStage] = useState<
+    'NEEDS_APPROVAL' | 'READY_PICKUP' | 'ONGOING' | 'COMPLETED' | 'TODAY_DISPATCH'
+  >('NEEDS_APPROVAL');
+  const [bookingStageKey, setBookingStageKey] = useState<number>(0);
+
+  const openBookingsAtStage = (
+    targetStage: 'NEEDS_APPROVAL' | 'READY_PICKUP' | 'ONGOING' | 'COMPLETED' | 'TODAY_DISPATCH'
+  ) => {
+    setBookingInitialStage(targetStage);
+    setBookingStageKey((k) => k + 1);
+    setActiveTab('BOOKINGS');
+  };
   // Phone Simulator Modal State
   const [phoneSimulatorOpen, setPhoneSimulatorOpen] = useState<boolean>(false);
   const [simulatorDevice, setSimulatorDevice] = useState<'IPHONE_15' | 'GALAXY_S24' | 'IPHONE_SE'>('IPHONE_15');
@@ -85,11 +100,8 @@ export const AdminDashboardPage: React.FC = () => {
 
   // Bookings state
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const [bookingFilterStatus, setBookingFilterStatus] = useState<string>('');
-  const [bookingServiceFilter, setBookingServiceFilter] = useState<'ALL' | 'RENTAL' | 'TRANSFER'>('ALL');
   const [bookingSearch, setBookingSearch] = useState<string>('');
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
-  const [bookingSubTab, setBookingSubTab] = useState<'SCHEDULE' | 'ALL'>('ALL');
 
   // Calendar state
   const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
@@ -578,14 +590,8 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  const openViewBookingModal = async (b: Booking) => {
-    setViewBookingModal(b);
-    try {
-      const res = await api.get<{ booking: Booking }>(`/bookings/${b.id}`);
-      setViewBookingModal(res.booking);
-    } catch (err) {
-      console.error(err);
-    }
+  const openViewBookingModal = (b: Booking) => {
+    setActionModalBookingId(b.id);
   };
 
   // Payment Method Modal State (Add/Edit/Delete)
@@ -740,9 +746,11 @@ export const AdminDashboardPage: React.FC = () => {
   const fetchBookings = async () => {
     try {
       const q = new URLSearchParams();
-      if (bookingFilterStatus) q.set('status', bookingFilterStatus);
+      q.set('pageSize', '100');
       if (bookingSearch) q.set('search', bookingSearch);
-      const res = await api.get<{ bookings: Booking[] }>(`/bookings/admin/all?${q.toString()}`);
+      const res = await api.get<{ bookings: Booking[] }>(`/bookings/admin/all?${q.toString()}`, {
+        forceRefresh: true,
+      });
       setBookings(res.bookings);
     } catch (err) {
       console.error(err);
@@ -806,7 +814,7 @@ export const AdminDashboardPage: React.FC = () => {
     if (activeTab === 'CALENDAR') fetchCalendar();
     if (activeTab === 'PAYMENTS') fetchPayments();
     if (activeTab === 'BOOKINGS') fetchBookings();
-  }, [activeTab, selectedVehicleId, paymentFilter, bookingFilterStatus]);
+  }, [activeTab, selectedVehicleId, paymentFilter]);
 
   // Load Rate Matrix for chosen vehicle
   useEffect(() => {
@@ -1170,45 +1178,42 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
+  const needsApprovalCount = bookings.filter((b) =>
+    ['DRAFT', 'PENDING_PAYMENT', 'PAYMENT_VERIFICATION', 'PENDING_REQUIREMENTS', 'REQUIREMENTS_REVIEW'].includes(
+      b.status
+    )
+  ).length;
+
   const adminNavItems: AdminNavItem[] = [
     {
-      id: 'OVERVIEW',
-      label: 'Overview',
-      description: 'Live dispatch summary, monthly gross revenue, and offline ledger',
-      group: 'OPERATIONS',
-      icon: LayoutDashboard,
-    },
-    {
       id: 'BOOKINGS',
-      label: 'Bookings',
-      description: 'Manage reservations, vehicle releases, returns, and transfers',
+      label: 'Booking Center',
+      description: 'Approve receipts & IDs, confirm reservations, release & return vehicles in 1 place',
       group: 'OPERATIONS',
       icon: Clock,
-      badge: bookings.filter((b) => b.status === 'CONFIRMED' || b.status === 'ONGOING').length,
-      badgeTone: 'blue',
+      badge: needsApprovalCount > 0 ? needsApprovalCount : bookings.filter((b) => b.status === 'CONFIRMED' || b.status === 'ONGOING').length,
+      badgeTone: needsApprovalCount > 0 ? 'amber' : 'blue',
     },
     {
       id: 'CALENDAR',
-      label: 'Calendar',
-      description: 'Visual fleet availability timeline and maintenance blocks',
+      label: 'Calendar & Units',
+      description: 'Check available vs. booked units by date and add manual bookings',
       group: 'OPERATIONS',
       icon: Calendar,
     },
     {
-      id: 'PAYMENTS',
-      label: 'Payments',
-      description: 'Verify GCash, Maya, and BDO receipts & track revenue',
+      id: 'QUOTATIONS',
+      label: 'Quotations',
+      description: 'Build PDF quotes, email clients, and respond to inquiries',
       group: 'OPERATIONS',
-      icon: Receipt,
-      badge: stats?.pendingPayments,
-      badgeTone: 'amber',
+      icon: FileText,
     },
     {
-      id: 'REQUIREMENTS',
-      label: 'Requirements',
-      description: 'Review self-drive licenses, LTMS QR codes, and AI verification',
+      id: 'OVERVIEW',
+      label: 'Revenue & Stats',
+      description: 'Daily KPIs, monthly gross revenue, and offline trip ledger',
       group: 'OPERATIONS',
-      icon: FileCheck2,
+      icon: LayoutDashboard,
     },
     {
       id: 'VEHICLES',
@@ -1227,11 +1232,20 @@ export const AdminDashboardPage: React.FC = () => {
       icon: DollarSign,
     },
     {
-      id: 'QUOTATIONS',
-      label: 'Quotations',
-      description: 'Build PDF quotes, email clients, and respond to inquiries',
+      id: 'PAYMENTS',
+      label: 'Payments Log',
+      description: 'Full archive of GCash, BDO, UnionBank receipts & verified revenue',
       group: 'GROWTH',
-      icon: FileText,
+      icon: Receipt,
+      badge: stats?.pendingPayments,
+      badgeTone: 'amber',
+    },
+    {
+      id: 'REQUIREMENTS',
+      label: 'IDs & AI Scan',
+      description: 'Advanced Gemini AI verification & full document review archive',
+      group: 'GROWTH',
+      icon: FileCheck2,
     },
     {
       id: 'PARTNERS',
@@ -1307,21 +1321,10 @@ export const AdminDashboardPage: React.FC = () => {
               overdueReturnsCount={
                 bookings.filter((b) => b.status === 'ONGOING' && new Date() >= new Date(b.returnAt)).length
               }
-              onGoToPayments={() => {
-                setPaymentFilter('PENDING_VERIFICATION');
-                setActiveTab('PAYMENTS');
-              }}
-              onGoToRequirements={() => setActiveTab('REQUIREMENTS')}
-              onGoToReadyBookings={() => {
-                setBookingSubTab('ALL');
-                setBookingFilterStatus('CONFIRMED');
-                setActiveTab('BOOKINGS');
-              }}
-              onGoToOngoingBookings={() => {
-                setBookingSubTab('ALL');
-                setBookingFilterStatus('ONGOING');
-                setActiveTab('BOOKINGS');
-              }}
+              onGoToPayments={() => openBookingsAtStage('NEEDS_APPROVAL')}
+              onGoToRequirements={() => openBookingsAtStage('NEEDS_APPROVAL')}
+              onGoToReadyBookings={() => openBookingsAtStage('READY_PICKUP')}
+              onGoToOngoingBookings={() => openBookingsAtStage('ONGOING')}
               onOpenFullGuide={() => setGuideOpen(true)}
             />
 
@@ -1347,10 +1350,7 @@ export const AdminDashboardPage: React.FC = () => {
                   <span className="text-slate-500">Release queue</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setActiveTab('BOOKINGS');
-                      setBookingSubTab('SCHEDULE');
-                    }}
+                    onClick={() => openBookingsAtStage('TODAY_DISPATCH')}
                     className="text-blue-400 font-semibold hover:text-blue-300 inline-flex items-center gap-1 transition-colors"
                   >
                     View schedule <ArrowRight className="w-3 h-3" />
@@ -1406,10 +1406,7 @@ export const AdminDashboardPage: React.FC = () => {
                   <span className="text-slate-500">Active customer trips</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setActiveTab('BOOKINGS');
-                      setBookingFilterStatus('ONGOING');
-                    }}
+                    onClick={() => openBookingsAtStage('ONGOING')}
                     className="text-indigo-400 font-semibold hover:text-indigo-300 inline-flex items-center gap-1 transition-colors"
                   >
                     Track trips <ArrowRight className="w-3 h-3" />
@@ -1859,347 +1856,26 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         )}
 
-        {/* TAB 2: BOOKINGS MANAGEMENT */}
+        {/* TAB 2: BOOKING CENTER (REARRANGED 4-STEP PIPELINE) */}
         {activeTab === 'BOOKINGS' && (
-          <div className="space-y-5 animate-fadeIn">
-            {/* Auto-Complete / Ended Rentals Banner */}
-            {(() => {
-              const endedOngoing = bookings.filter(
-                (b) => b.status === 'ONGOING' && new Date() >= new Date(b.returnAt)
-              );
-              if (endedOngoing.length === 0) return null;
-              return (
-                <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
-                      <Clock className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-amber-200 text-sm">
-                        {endedOngoing.length} Rental{endedOngoing.length === 1 ? '' : 's'} Reached Scheduled Return Time
-                      </h4>
-                      <p className="text-xs text-amber-200/75 mt-0.5">
-                        Complete return inspection and ₱1,000 security deposit refund to close these bookings.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {endedOngoing.slice(0, 3).map((b) => (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => openCompleteModal(b)}
-                        className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5"
-                      >
-                        <CheckCircle className="w-3.5 h-3.5" /> Complete #{b.reference}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Sub-view switcher for Bookings */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0e1525] p-2 rounded-2xl border border-slate-800/90">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setBookingSubTab('ALL')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                    bookingSubTab === 'ALL'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-                  }`}
-                >
-                  <Clock className="w-3.5 h-3.5" />
-                  All Bookings ({bookings.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBookingSubTab('SCHEDULE')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                    bookingSubTab === 'SCHEDULE'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-                  }`}
-                >
-                  <Calendar className="w-3.5 h-3.5" />
-                  Daily Release & Dispatch
-                </button>
-              </div>
-
-              <span className="text-[11px] text-slate-500 font-medium px-2 hidden sm:inline">
-                Naga City Garage Operations
-              </span>
-            </div>
-
-            {bookingSubTab === 'SCHEDULE' ? (
-              <AdminDailyDispatchSchedule
-                onOpenBookingModal={openViewBookingModal}
-                onOpenReleaseModal={openReleaseModal}
-                onRefreshParent={fetchStats}
-              />
-            ) : (
-              <>
-            {/* Filter & Search Bar */}
-            <div className="bg-[#0e1525] p-4 rounded-2xl border border-slate-800/90 flex flex-col md:flex-row gap-3 justify-between items-center">
-              <div className="flex flex-wrap gap-2 w-full md:w-auto items-center">
-                <select
-                  value={bookingFilterStatus}
-                  onChange={(e) => setBookingFilterStatus(e.target.value)}
-                  className="bg-slate-900 border border-slate-700/80 text-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-blue-500"
-                >
-                  <option value="">All Statuses</option>
-                  <option value="PENDING_PAYMENT">Pending Payment</option>
-                  <option value="PAYMENT_VERIFICATION">Payment Verification</option>
-                  <option value="REQUIREMENTS_REVIEW">Requirements Review</option>
-                  <option value="CONFIRMED">Confirmed (Ready for Pickup)</option>
-                  <option value="ONGOING">Ongoing (On the Road)</option>
-                  <option value="COMPLETED">Completed</option>
-                  <option value="CANCELLED">Cancelled</option>
-                </select>
-
-                {/* Quick Filter Buttons */}
-                <button
-                  type="button"
-                  onClick={() => setBookingFilterStatus('CONFIRMED')}
-                  className={`text-xs px-3 py-2 rounded-xl font-semibold transition-all border inline-flex items-center gap-1.5 ${
-                    bookingFilterStatus === 'CONFIRMED'
-                      ? 'bg-blue-600 text-white border-blue-500'
-                      : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'
-                  }`}
-                >
-                  <Car className="w-3.5 h-3.5 text-blue-400" />
-                  Ready ({bookings.filter((b) => b.status === 'CONFIRMED').length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBookingFilterStatus('ONGOING')}
-                  className={`text-xs px-3 py-2 rounded-xl font-semibold transition-all border inline-flex items-center gap-1.5 ${
-                    bookingFilterStatus === 'ONGOING'
-                      ? 'bg-indigo-600 text-white border-indigo-500'
-                      : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'
-                  }`}
-                >
-                  <KeyRound className="w-3.5 h-3.5 text-indigo-400" />
-                  Ongoing ({bookings.filter((b) => b.status === 'ONGOING').length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBookingFilterStatus('COMPLETED')}
-                  className={`text-xs px-3 py-2 rounded-xl font-semibold transition-all border inline-flex items-center gap-1.5 ${
-                    bookingFilterStatus === 'COMPLETED'
-                      ? 'bg-emerald-600 text-white border-emerald-500'
-                      : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'
-                  }`}
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  Completed
-                </button>
-
-                <div className="h-5 w-px bg-slate-800 hidden sm:block mx-0.5" />
-
-                <button
-                  type="button"
-                  onClick={() => setBookingServiceFilter((prev) => (prev === 'TRANSFER' ? 'ALL' : 'TRANSFER'))}
-                  className={`text-xs px-3 py-2 rounded-xl font-semibold transition-all border inline-flex items-center gap-1.5 ${
-                    bookingServiceFilter === 'TRANSFER'
-                      ? 'bg-amber-400 text-slate-950 border-amber-300'
-                      : 'bg-slate-900/90 text-amber-300 border-slate-800 hover:border-slate-700'
-                  }`}
-                >
-                  <Plane className="w-3.5 h-3.5" />
-                  <span>Transfers ({bookings.filter((b) => b.destination?.slug?.includes('airport') || (b.deliveryAddress && b.deliveryAddress.includes('➔'))).length})</span>
-                </button>
-
-                {(bookingFilterStatus || bookingServiceFilter !== 'ALL') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBookingFilterStatus('');
-                      setBookingServiceFilter('ALL');
-                    }}
-                    className="text-xs text-slate-400 hover:text-white underline font-semibold px-1"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-
-              <div className="relative w-full md:w-72">
-                <input
-                  type="text"
-                  placeholder="Search ref # or customer..."
-                  value={bookingSearch}
-                  onChange={(e) => setBookingSearch(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && fetchBookings()}
-                  className="w-full bg-slate-900 border border-slate-700/80 text-white placeholder-slate-500 rounded-xl pl-3.5 pr-9 py-2 text-xs focus:outline-none focus:border-blue-500"
-                />
-                <Search className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
-              </div>
-            </div>
-
-            {/* Bookings Table */}
-            <div className="bg-[#0e1525] rounded-2xl border border-slate-800/90 overflow-hidden">
-              <div className="overflow-x-auto admin-scroll">
-                <div className="sm:hidden px-3.5 py-2 bg-slate-900/80 border-b border-slate-800 text-[11px] text-slate-400 font-medium flex items-center justify-between">
-                  <span>Customer Bookings</span>
-                  <span className="text-blue-400">Scroll horizontally →</span>
-                </div>
-                <table className="w-full text-left text-xs min-w-[650px]">
-                  <thead className="bg-slate-850/90 border-b border-slate-800 font-bold text-slate-400 uppercase tracking-wider text-[11px]">
-                    <tr>
-                      <th className="p-3.5">Ref #</th>
-                      <th className="p-3.5">Customer</th>
-                      <th className="p-3.5">Vehicle & Route</th>
-                      <th className="p-3.5">Schedule</th>
-                      <th className="p-3.5">Payment & Balance</th>
-                      <th className="p-3.5">Status</th>
-                      <th className="p-3.5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/80 font-medium text-slate-300">
-                    {bookings
-                      .filter((b) => {
-                        if (bookingServiceFilter === 'TRANSFER') {
-                          return b.destination?.slug?.includes('airport') || (b.deliveryAddress && b.deliveryAddress.includes('➔'));
-                        }
-                        if (bookingServiceFilter === 'RENTAL') {
-                          return !(b.destination?.slug?.includes('airport') || (b.deliveryAddress && b.deliveryAddress.includes('➔')));
-                        }
-                        return true;
-                      })
-                      .map((b) => {
-                      const fin = getBookingFinancials(b);
-                      const isOverdue = b.status === 'ONGOING' && new Date() >= new Date(b.returnAt);
-
-                      return (
-                        <tr key={b.id} className="hover:bg-slate-800/40 transition-colors">
-                          <td className="p-3.5 font-bold font-mono text-blue-400">
-                            <button
-                              type="button"
-                              onClick={() => openViewBookingModal(b)}
-                              className="hover:underline text-blue-400"
-                              title="Click to view full booking details"
-                            >
-                              {b.reference}
-                            </button>
-                          </td>
-                          <td className="p-3.5">
-                            <p className="font-bold text-white">{b.customerName}</p>
-                            <p className="text-[10px] text-slate-400 font-mono">{b.customerPhone}</p>
-                          </td>
-                          <td className="p-3.5">
-                            <span className="font-semibold text-slate-200 block">{b.vehicle?.name}</span>
-                            <span className="text-[10px] text-slate-400 block">
-                              {b.rentalType === 'WITH_DRIVER' ? 'Chauffeur' : 'Self Drive'} • {b.destination?.name || 'Local'}
-                            </span>
-                            {b.destination?.slug?.includes('airport') && (
-                              <span className="inline-flex items-center gap-1 text-[9px] font-black bg-amber-400/20 text-amber-300 border border-amber-400/40 px-1.5 py-0.2 rounded mt-0.5">
-                                ✈️ Airport Transfer
-                              </span>
-                            )}
-                            {b.deliveryAddress && b.deliveryAddress.includes('➔') && (
-                              <span className="block text-[10px] font-bold text-sky-300 bg-sky-950/60 border border-sky-600/40 px-2 py-0.5 rounded-md mt-1 max-w-[220px] truncate" title={b.deliveryAddress}>
-                                📍 {b.deliveryAddress}
-                              </span>
-                            )}
-                          </td>
-                          <td className="p-3.5">
-                            <div className="text-slate-300">{formatDate(b.pickupAt, false)} → {formatDate(b.returnAt, false)}</div>
-                            {isOverdue && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-black text-rose-300 bg-rose-500/20 border border-rose-500/40 px-1.5 py-0.2 rounded mt-1">
-                                ⏰ Return Time Reached
-                              </span>
-                            )}
-                          </td>
-                          <td className="p-3.5">
-                            <span className="font-extrabold text-white block">{formatPeso(fin.totalAmount)}</span>
-                            <div className="text-[10px] mt-0.5 space-y-0.5">
-                              <span className="text-slate-400 block">₱1,000 Reservation Fee</span>
-                              {fin.isBalancePaid ? (
-                                <span className="inline-flex items-center gap-1 text-emerald-300 bg-emerald-500/20 border border-emerald-500/30 px-1.5 py-0.2 rounded font-bold">
-                                  <CheckCircle className="w-2.5 h-2.5" /> Balance Paid
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 text-amber-300 bg-amber-500/20 border border-amber-500/30 px-1.5 py-0.2 rounded font-bold">
-                                  <Clock className="w-2.5 h-2.5" /> Due: {formatPeso(fin.balanceDue)}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="p-3.5">
-                            <StatusBadge status={b.status} />
-                          </td>
-                          <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => setDispatchBookingModal(b)}
-                              className="bg-emerald-950/70 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold px-2 py-1.5 rounded-lg text-[11px] inline-flex items-center gap-1 transition-colors"
-                              title="Dispatch booking to Tie-Up Partner Group Chat (Messenger/Viber)"
-                            >
-                              <MessageSquare className="w-3 h-3" /> Dispatch GC
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openViewBookingModal(b)}
-                              className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold px-2 py-1.5 rounded-lg text-[11px] inline-flex items-center gap-1 transition-colors"
-                              title="View full booking & payment records"
-                            >
-                              <Eye className="w-3 h-3" /> View
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteBooking(b.id, b.reference)}
-                              className="bg-slate-800 hover:bg-rose-900/60 text-slate-400 hover:text-rose-300 border border-slate-700 font-bold p-1.5 rounded-lg text-[11px] inline-flex items-center transition-colors"
-                              title="Delete booking record"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                            {b.status === 'REQUIREMENTS_REVIEW' && (
-                              <button
-                                type="button"
-                                onClick={() => handleConfirmBooking(b.id)}
-                                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-[11px] shadow-sm transition-colors"
-                              >
-                                Confirm
-                              </button>
-                            )}
-                            {b.status === 'CONFIRMED' && (
-                              <button
-                                type="button"
-                                onClick={() => openReleaseModal(b)}
-                                className="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg text-[11px] inline-flex items-center gap-1 shadow-sm transition-colors"
-                                title="Collect remaining rental balance and release vehicle"
-                              >
-                                <KeyRound className="w-3.5 h-3.5" /> Release & Collect Balance
-                              </button>
-                            )}
-                            {b.status === 'ONGOING' && (
-                              <button
-                                type="button"
-                                onClick={() => openCompleteModal(b)}
-                                className={`font-bold px-3 py-1.5 rounded-lg text-[11px] inline-flex items-center gap-1 shadow-sm transition-colors text-white ${
-                                  isOverdue
-                                    ? 'bg-amber-600 hover:bg-amber-500 animate-pulse'
-                                    : 'bg-slate-800 hover:bg-slate-700 border border-slate-700'
-                                }`}
-                                title="Inspect vehicle return, refund security deposit, and mark rental done"
-                              >
-                                <CheckCircle className="w-3.5 h-3.5" /> Return & Complete
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            </>
-            )}
-          </div>
+          <AdminBookingPipeline
+            key={bookingStageKey}
+            bookings={bookings}
+            bookingSearch={bookingSearch}
+            onChangeSearch={setBookingSearch}
+            onSearchSubmit={fetchBookings}
+            getBookingFinancials={getBookingFinancials}
+            onProcessBooking={(b) => setActionModalBookingId(b.id)}
+            onOpenRelease={openReleaseModal}
+            onOpenComplete={openCompleteModal}
+            onOpenDispatchGc={(b) => setDispatchBookingModal(b)}
+            onDeleteBooking={handleDeleteBooking}
+            onRefreshParent={() => {
+              fetchStats();
+              fetchBookings();
+            }}
+            initialStage={bookingInitialStage}
+          />
         )}
 
         {/* TAB 3: FULL-SCREEN CALENDAR */}
@@ -3285,6 +2961,18 @@ export const AdminDashboardPage: React.FC = () => {
         activeTab={activeTab}
         onClose={() => setGuideOpen(false)}
         onNavigateTab={(tab) => setActiveTab(tab)}
+      />
+
+      {/* All-in-One Single-Screen Booking Processor Modal */}
+      <BookingActionModal
+        bookingId={actionModalBookingId}
+        onClose={() => setActionModalBookingId(null)}
+        onUpdated={async () => {
+          await Promise.all([fetchBookings(), fetchStats(), fetchPayments(), fetchCalendar()]);
+        }}
+        onOpenRelease={openReleaseModal}
+        onOpenComplete={openCompleteModal}
+        onOpenDispatchGc={(b) => setDispatchBookingModal(b)}
       />
 
   {/* View Receipt Proof Modal / Lightbox */}

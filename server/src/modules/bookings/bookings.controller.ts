@@ -366,22 +366,56 @@ export async function adminListBookings(req: Request, res: Response) {
 
 export async function confirmBooking(req: Request, res: Response) {
   const id = String(req.params.id);
+  const forceOverride = Boolean(req.body?.forceOverride);
   const booking = await prisma.booking.findUnique({ where: { id } });
   if (!booking) throw AppError.notFound('Booking not found');
 
-  const blockers = await confirmationBlockers(prisma, booking);
-  if (blockers.length) {
-    throw AppError.conflict(`Cannot confirm booking: ${blockers.join('; ')}`, 'CONFIRMATION_BLOCKED');
+  if (!forceOverride) {
+    const blockers = await confirmationBlockers(prisma, booking);
+    if (blockers.length) {
+      throw AppError.conflict(`Cannot confirm booking: ${blockers.join('; ')}`, 'CONFIRMATION_BLOCKED');
+    }
+  } else if (TERMINAL.includes(booking.status) || booking.status === 'CONFIRMED' || booking.status === 'ONGOING') {
+    throw AppError.conflict(`Booking is already ${booking.status}`);
   }
 
   const updated = await prisma.$transaction(async (tx) => {
+    if (forceOverride) {
+      // Mark any unapproved required documents as verified manually (e.g., Messenger / in-person)
+      await tx.bookingRequirement.updateMany({
+        where: { bookingId: id, status: { not: 'APPROVED' } },
+        data: { status: 'APPROVED' },
+      });
+      // Directly update status & record status history so admin is never blocked when verifying via Messenger/in-person
+      const next = await tx.booking.update({
+        where: { id },
+        data: { status: 'CONFIRMED', confirmedAt: new Date(), holdExpiresAt: null },
+      });
+      await tx.bookingStatusHistory.create({
+        data: {
+          bookingId: id,
+          fromStatus: booking.status,
+          toStatus: 'CONFIRMED',
+          actorId: req.user!.id,
+          note: 'Booking confirmed by administrator (IDs/payment verified manually)',
+        },
+      });
+      return next;
+    }
+
     return transition(tx, booking, 'CONFIRMED', req.user!.id, 'Booking confirmed by administrator', {
       confirmedAt: new Date(),
     });
   });
 
   const financials = await bookingFinancials(prisma, updated);
-  await audit({ actorId: req.user!.id, action: 'booking.confirmed', entityType: 'booking', entityId: id, req });
+  await audit({
+    actorId: req.user!.id,
+    action: forceOverride ? 'booking.confirmed_override' : 'booking.confirmed',
+    entityType: 'booking',
+    entityId: id,
+    req,
+  });
   invalidateCache();
   await notifyBooking('BOOKING_CONFIRMED', id, { balance: `₱${financials.balanceDue.toLocaleString()}` });
 

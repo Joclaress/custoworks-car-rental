@@ -1,0 +1,576 @@
+import React, { useEffect, useState } from 'react';
+import {
+  X,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Phone,
+  Mail,
+  Car,
+  Calendar,
+  Receipt,
+  FileCheck2,
+  KeyRound,
+  RotateCcw,
+  ExternalLink,
+  AlertCircle,
+  RefreshCw,
+  MessageSquare,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import { api } from '../../lib/api';
+import { Booking } from '../../types';
+import { formatPeso, formatDate } from '../../lib/utils';
+import { StatusBadge } from '../StatusBadge';
+
+interface BookingActionModalProps {
+  bookingId: string | null;
+  onClose: () => void;
+  onUpdated: () => Promise<void> | void;
+  onOpenRelease: (booking: Booking) => void;
+  onOpenComplete: (booking: Booking) => void;
+  onOpenDispatchGc: (booking: Booking) => void;
+}
+
+export const BookingActionModal: React.FC<BookingActionModalProps> = ({
+  bookingId,
+  onClose,
+  onUpdated,
+  onOpenRelease,
+  onOpenComplete,
+  onOpenDispatchGc,
+}) => {
+  const [loading, setLoading] = useState(false);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [booking, setBooking] = useState<any>(null);
+  const [financials, setFinancials] = useState<any>(null);
+  const [blockers, setBlockers] = useState<string[]>([]);
+
+  const loadBookingDetails = async (id: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.get<{ booking: any; financials: any; confirmationBlockers: string[] }>(
+        `/bookings/${id}`,
+        { forceRefresh: true }
+      );
+      setBooking(res.booking);
+      setFinancials(res.financials);
+      setBlockers(res.confirmationBlockers || []);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to load booking details.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (bookingId) {
+      setSuccessMsg(null);
+      loadBookingDetails(bookingId);
+    } else {
+      setBooking(null);
+    }
+  }, [bookingId]);
+
+  if (!bookingId) return null;
+
+  const refreshAll = async (message?: string) => {
+    if (message) setSuccessMsg(message);
+    if (bookingId) await loadBookingDetails(bookingId);
+    await onUpdated();
+  };
+
+  const handleApprovePayment = async (paymentId: string) => {
+    setBusyAction(`pay-approve-${paymentId}`);
+    setError(null);
+    try {
+      await api.post(`/payments/${paymentId}/approve`);
+      await refreshAll('Payment approved! Next: check IDs below and click Confirm Booking.');
+    } catch (err: any) {
+      setError(err?.message || 'Failed to approve payment.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRejectPayment = async (paymentId: string) => {
+    const reason = window.prompt('Reason for rejecting payment receipt (shown to customer):', 'Receipt could not be verified. Please re-upload a clear screenshot.');
+    if (!reason) return;
+    setBusyAction(`pay-reject-${paymentId}`);
+    setError(null);
+    try {
+      await api.post(`/payments/${paymentId}/reject`, { reason });
+      await refreshAll('Payment rejected. Customer has been notified to re-upload.');
+    } catch (err: any) {
+      setError(err?.message || 'Failed to reject payment.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleReviewReq = async (reqId: string, action: 'APPROVED' | 'REJECTED') => {
+    let reason: string | undefined;
+    if (action === 'REJECTED') {
+      const input = window.prompt('Reason for rejecting document:', 'Blurry or incomplete photo. Please re-upload a clear copy.');
+      if (!input) return;
+      reason = input;
+    }
+    setBusyAction(`req-${reqId}`);
+    setError(null);
+    try {
+      await api.post(`/requirements/${reqId}/review`, { action, reason });
+      await refreshAll(action === 'APPROVED' ? 'Document approved!' : 'Document rejected.');
+    } catch (err: any) {
+      setError(err?.message || 'Failed to review requirement.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleConfirm = async (forceOverride = false) => {
+    if (
+      forceOverride &&
+      !window.confirm(
+        'Confirm this booking now?\n\nUse this when you already verified the customer’s payment & IDs via Messenger, phone, or in person.'
+      )
+    ) {
+      return;
+    }
+    setBusyAction('confirm');
+    setError(null);
+    try {
+      await api.post(`/bookings/${booking.id}/confirm`, forceOverride ? { forceOverride: true } : {});
+      await refreshAll('Booking CONFIRMED! It is now in "2. Ready for Pickup".');
+    } catch (err: any) {
+      setError(err?.message || 'Could not confirm booking.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  // Compute current step (1=Payment, 2=IDs/Confirm, 3=Release, 4=Return, 5=Done)
+  const payments: any[] = booking?.payments || [];
+  const requirements: any[] = booking?.requirements || [];
+  const hasApprovedReservation = payments.some((p) => p.type === 'RESERVATION_FEE' && p.status === 'APPROVED');
+  const pendingPayments = payments.filter((p) => p.status === 'PENDING_VERIFICATION');
+
+  const currentStep = !booking
+    ? 1
+    : booking.status === 'COMPLETED'
+    ? 5
+    : booking.status === 'ONGOING'
+    ? 4
+    : booking.status === 'CONFIRMED'
+    ? 3
+    : hasApprovedReservation
+    ? 2
+    : 1;
+
+  const isTerminal = booking && ['COMPLETED', 'CANCELLED', 'REJECTED', 'EXPIRED'].includes(booking.status);
+
+  return (
+    <div className="fixed inset-0 z-[70] bg-slate-950/85 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+      <div className="bg-[#0e1525] border border-slate-800 rounded-t-3xl sm:rounded-3xl w-full max-w-3xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+        {/* Sticky Header */}
+        <div className="px-5 py-4 border-b border-slate-800 bg-[#0b1220] flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-mono text-xs font-extrabold text-blue-400 bg-blue-500/15 border border-blue-500/25 px-2.5 py-0.5 rounded-lg">
+                #{booking?.reference || '...'}
+              </span>
+              {booking && <StatusBadge status={booking.status} />}
+            </div>
+            <h3 className="text-base sm:text-lg font-extrabold text-white truncate mt-1">
+              {booking ? `${booking.customerName} — ${booking.vehicle?.name || 'Vehicle'}` : 'Loading booking...'}
+            </h3>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto admin-scroll p-4 sm:p-6 space-y-5">
+          {loading && !booking ? (
+            <div className="py-16 text-center text-slate-400 text-xs">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-400 mb-2" />
+              Loading booking details...
+            </div>
+          ) : booking ? (
+            <>
+              {/* Feedback Banners */}
+              {successMsg && (
+                <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3 text-xs text-emerald-300 flex items-center gap-2 font-semibold">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{successMsg}</span>
+                </div>
+              )}
+              {error && (
+                <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl p-3 text-xs text-rose-300 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {/* 4-Step Visual Progress Track */}
+              {!isTerminal && (
+                <div className="grid grid-cols-4 gap-2 bg-[#0b1220] border border-slate-800 rounded-2xl p-3">
+                  {[
+                    { num: 1, label: 'Payment', icon: Receipt },
+                    { num: 2, label: 'IDs & Confirm', icon: FileCheck2 },
+                    { num: 3, label: 'Release Car', icon: KeyRound },
+                    { num: 4, label: 'Return', icon: RotateCcw },
+                  ].map((s) => {
+                    const done = currentStep > s.num;
+                    const active = currentStep === s.num;
+                    const Icon = s.icon;
+                    return (
+                      <div
+                        key={s.num}
+                        className={`rounded-xl p-2 text-center border transition-all ${
+                          done
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                            : active
+                            ? 'bg-blue-600/20 border-blue-500/50 text-white'
+                            : 'bg-slate-900/50 border-slate-800/80 text-slate-500'
+                        }`}
+                      >
+                        <div className="flex items-center justify-center gap-1 mb-0.5">
+                          {done ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <Icon className="w-3.5 h-3.5" />}
+                          <span className="text-[10px] font-extrabold">Step {s.num}</span>
+                        </div>
+                        <p className="text-[10px] sm:text-[11px] font-bold truncate">{s.label}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Quick Trip & Contact Summary */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#0b1220] border border-slate-800 rounded-2xl p-4 text-xs">
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Customer & Contact</p>
+                  <p className="font-bold text-white text-sm">{booking.customerName}</p>
+                  <div className="flex flex-wrap items-center gap-3 text-slate-300">
+                    <a href={`tel:${booking.customerPhone}`} className="inline-flex items-center gap-1 text-blue-400 hover:underline font-mono font-semibold">
+                      <Phone className="w-3 h-3" /> {booking.customerPhone}
+                    </a>
+                    <a href={`mailto:${booking.customerEmail}`} className="inline-flex items-center gap-1 text-slate-300 hover:text-white truncate max-w-[200px]">
+                      <Mail className="w-3 h-3" /> {booking.customerEmail}
+                    </a>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Trip & Balance</p>
+                  <p className="font-bold text-white flex items-center gap-1.5">
+                    <Car className="w-3.5 h-3.5 text-blue-400" />
+                    {booking.vehicle?.name} ({booking.rentalType === 'WITH_DRIVER' ? 'With Driver' : 'Self-Drive'})
+                  </p>
+                  <p className="text-slate-300 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                    {formatDate(booking.pickupAt, true)} → {formatDate(booking.returnAt, true)}
+                  </p>
+                  <p className="text-emerald-400 font-extrabold">
+                    Total: {formatPeso(booking.totalAmount)} · Balance Due: {formatPeso(financials?.balanceDue ?? booking.totalAmount)}
+                  </p>
+                </div>
+              </div>
+
+              {/* ============================================================ */}
+              {/* STEP 1: PAYMENT VERIFICATION (ALL RIGHT HERE!)               */}
+              {/* ============================================================ */}
+              <div
+                className={`rounded-2xl border p-4 space-y-3 ${
+                  currentStep === 1
+                    ? 'bg-amber-500/[0.06] border-amber-500/40'
+                    : 'bg-[#0b1220] border-slate-800'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center ${
+                      hasApprovedReservation ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
+                    }`}>
+                      {hasApprovedReservation ? '✓' : '1'}
+                    </span>
+                    <div>
+                      <h4 className="text-xs sm:text-sm font-extrabold text-white">
+                        Step 1: Verify ₱1,000 Reservation Payment
+                      </h4>
+                      <p className="text-[11px] text-slate-400">
+                        {hasApprovedReservation
+                          ? 'Reservation payment is verified and approved.'
+                          : pendingPayments.length > 0
+                          ? 'Check the uploaded receipt in your GCash / BDO / UnionBank app, then click Approve.'
+                          : 'Customer has not uploaded a receipt yet (or sent it via Messenger).'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {payments.length > 0 && (
+                  <div className="space-y-2.5">
+                    {payments.map((p: any) => (
+                      <div
+                        key={p.id}
+                        className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1 text-xs">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-extrabold text-white">{formatPeso(p.amount)}</span>
+                            <span className="text-slate-400">· {p.paymentMethod?.name || p.type}</span>
+                            <StatusBadge status={p.status} />
+                          </div>
+                          <p className="text-[11px] font-mono text-blue-300">
+                            Ref #: {p.referenceNumber || 'N/A'}
+                          </p>
+                          {p.proofStorageKey && (
+                            <a
+                              href={api.getFileUrl(`/files/payments/${p.id}/proof`)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-400 hover:underline"
+                            >
+                              <ExternalLink className="w-3 h-3" /> Open Receipt Photo
+                            </a>
+                          )}
+                        </div>
+
+                        {p.status === 'PENDING_VERIFICATION' && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              disabled={busyAction !== null}
+                              onClick={() => handleApprovePayment(p.id)}
+                              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>{busyAction === `pay-approve-${p.id}` ? 'Approving...' : 'Approve Payment'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyAction !== null}
+                              onClick={() => handleRejectPayment(p.id)}
+                              className="inline-flex items-center justify-center gap-1 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-bold text-xs px-3 py-2 rounded-xl transition-colors"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>Reject</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* ============================================================ */}
+              {/* STEP 2: DRIVER IDs & CONFIRM BOOKING (ALL RIGHT HERE!)       */}
+              {/* ============================================================ */}
+              {!isTerminal && (
+                <div
+                  className={`rounded-2xl border p-4 space-y-3 ${
+                    currentStep === 2
+                      ? 'bg-blue-500/[0.08] border-blue-500/40'
+                      : 'bg-[#0b1220] border-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center ${
+                      currentStep > 2 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-blue-500/20 text-blue-300'
+                    }`}>
+                      {currentStep > 2 ? '✓' : '2'}
+                    </span>
+                    <div>
+                      <h4 className="text-xs sm:text-sm font-extrabold text-white">
+                        Step 2: Check IDs & Confirm Booking
+                      </h4>
+                      <p className="text-[11px] text-slate-400">
+                        {currentStep > 2
+                          ? 'Booking is confirmed and locked on the calendar.'
+                          : booking.rentalType === 'WITH_DRIVER'
+                          ? 'With-Driver trip — no license required! Click Confirm Booking below.'
+                          : 'Approve uploaded IDs below (or confirm directly if verified via Messenger / in person).'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {requirements.length > 0 && (
+                    <div className="space-y-2">
+                      {requirements.map((req: any) => {
+                        const latestDoc = req.documents?.[0];
+                        return (
+                          <div
+                            key={req.id}
+                            className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                          >
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold text-white">{req.name}</span>
+                                <span className="text-[10px] text-slate-400">
+                                  {req.isRequired ? '(Required)' : '(Optional)'}
+                                </span>
+                                <StatusBadge status={req.status} />
+                              </div>
+                              {latestDoc ? (
+                                <a
+                                  href={api.getFileUrl(`/files/documents/${latestDoc.id}`)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-400 hover:underline"
+                                >
+                                  <ExternalLink className="w-3 h-3" /> View Uploaded File
+                                </a>
+                              ) : (
+                                <span className="text-[11px] text-slate-500">Not uploaded online</span>
+                              )}
+                            </div>
+
+                            {latestDoc && req.status !== 'APPROVED' && (
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={busyAction !== null}
+                                  onClick={() => handleReviewReq(req.id, 'APPROVED')}
+                                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] px-3 py-1.5 rounded-lg transition-colors"
+                                >
+                                  ✓ Approve ID
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyAction !== null}
+                                  onClick={() => handleReviewReq(req.id, 'REJECTED')}
+                                  className="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-bold text-[11px] px-3 py-1.5 rounded-lg transition-colors"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Confirm Buttons (when not yet CONFIRMED / ONGOING) */}
+                  {currentStep <= 2 && (
+                    <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      {blockers.length === 0 ? (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() => handleConfirm(false)}
+                          className="flex-1 inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs py-3 px-4 rounded-xl shadow-md shadow-emerald-600/20 transition-all"
+                        >
+                          <ShieldCheck className="w-4 h-4" />
+                          <span>{busyAction === 'confirm' ? 'Confirming...' : '✓ Confirm Booking Now (Move to Ready for Pickup)'}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() => handleConfirm(true)}
+                          className="flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 px-4 rounded-xl transition-all"
+                        >
+                          <Sparkles className="w-4 h-4" />
+                          <span>
+                            {busyAction === 'confirm'
+                              ? 'Confirming...'
+                              : 'Confirm Booking Now (Verified via Messenger / In-Person)'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ============================================================ */}
+              {/* STEP 3 & 4: PICKUP RELEASE OR RETURN COMPLETION              */}
+              {/* ============================================================ */}
+              {booking.status === 'CONFIRMED' && (
+                <div className="rounded-2xl border border-blue-500/40 bg-blue-500/[0.08] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h4 className="text-sm font-extrabold text-white">Step 3: Ready for Vehicle Release</h4>
+                    <p className="text-xs text-slate-300 mt-0.5">
+                      When customer arrives, collect remaining balance ({formatPeso(financials?.balanceDue ?? booking.totalAmount)}) and hand over the keys.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenRelease(booking);
+                    }}
+                    className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs px-5 py-3 rounded-xl shadow-md shrink-0"
+                  >
+                    <KeyRound className="w-4 h-4" />
+                    <span>Release Car & Collect Balance</span>
+                  </button>
+                </div>
+              )}
+
+              {booking.status === 'ONGOING' && (
+                <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/[0.08] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h4 className="text-sm font-extrabold text-white">Step 4: Return Car & Refund ₱1,000 Deposit</h4>
+                    <p className="text-xs text-slate-300 mt-0.5">
+                      Inspect car cleanliness & fuel gauge, refund ₱1,000 security deposit, and close this rental.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenComplete(booking);
+                    }}
+                    className="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs px-5 py-3 rounded-xl shadow-md shrink-0"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Return & Complete Rental</span>
+                  </button>
+                </div>
+              )}
+            </>
+          ) : null}
+        </div>
+
+        {/* Modal Footer */}
+        {booking && (
+          <div className="px-5 py-3.5 border-t border-slate-800 bg-[#0b1220] flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenDispatchGc(booking);
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 px-3.5 py-2 rounded-xl transition-colors"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>Copy for Driver / Partner GC</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-colors"
+            >
+              Close
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

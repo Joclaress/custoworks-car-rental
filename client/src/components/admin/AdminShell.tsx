@@ -54,10 +54,10 @@ interface AdminShellProps {
 }
 
 const GROUP_LABELS: Record<AdminNavItem['group'], string> = {
-  OPERATIONS: 'Operations',
+  OPERATIONS: 'Daily Work',
   FLEET: 'Fleet & Rates',
-  GROWTH: 'Sales & Growth',
-  SYSTEM: 'Administration',
+  GROWTH: 'Logs & Partners',
+  SYSTEM: 'System',
 };
 
 const GROUP_ORDER: AdminNavItem['group'][] = ['OPERATIONS', 'FLEET', 'GROWTH', 'SYSTEM'];
@@ -427,7 +427,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
             isEmbedMobile ? 'grid' : 'grid lg:hidden'
           } fixed bottom-0 inset-x-0 z-30 grid-cols-5 bg-[#0b1220]/95 backdrop-blur-xl border-t border-slate-800/90 px-1 pt-1.5 pb-2 safe-area-pb`}
         >
-          {(['OVERVIEW', 'BOOKINGS', 'CALENDAR', 'PAYMENTS'] as AdminTabId[]).map((tabId) => {
+          {(['BOOKINGS', 'CALENDAR', 'QUOTATIONS', 'OVERVIEW'] as AdminTabId[]).map((tabId) => {
             const item = navItems.find((n) => n.id === tabId);
             if (!item) return null;
             const Icon = item.icon;

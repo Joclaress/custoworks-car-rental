@@ -77,35 +77,36 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabId, StepGuideDefinition> = {
   },
   BOOKINGS: {
     tabId: 'BOOKINGS',
-    title: 'How to Process a Booking (Step by Step)',
-    summary: 'Manage every reservation from payment check to vehicle release and final return.',
+    title: 'Booking Center — 4 Easy Steps (No Tab Switching)',
+    summary: 'Everything you need to approve payments, verify IDs, confirm, release, and return a vehicle is now inside ONE screen.',
     quickSteps: [
-      'Click "View" on any booking to inspect customer, route, and balance',
-      'Click "Confirm" once payment & IDs are verified',
-      'Click "Release & Collect Balance" when handing over keys',
-      'Click "Return & Complete" after vehicle inspection & ₱1,000 deposit refund',
+      'Open "1. Needs Approval" → tap "Review Payment & Approve" on a new booking',
+      'Inside that one popup: verify GCash/BDO receipt, approve IDs, and click Confirm Booking',
+      'On pickup day, open "2. Ready for Pickup" → tap "Release & Collect Balance"',
+      'When the car returns, open "3. Out on Road" → tap "Return & Complete"',
     ],
     detailedSteps: [
       {
-        stepTitle: '1. Filter by what needs action',
+        stepTitle: '1. Needs Approval (Payment + IDs + Confirm in ONE screen)',
         detail:
-          'Use the quick buttons at the top: "Ready" (Confirmed pickups), "Ongoing" (cars currently out), "Transfers" (BIA/map point-to-point trips), or switch to "Daily Release & Dispatch" to see today’s schedule.',
+          'Whenever someone books, their card appears in "1. Needs Approval". Click the highlighted button ("Review Payment & Approve" or "Verify IDs & Confirm") to open the All-in-One Booking Processor. You can inspect their GCash/BDO/UnionBank receipt, approve IDs, and confirm the booking without leaving the page.',
+        tip: 'Client sent their ID on Messenger or in person? Click "Confirm Anyway (Verified via Messenger / In-Person)" inside the popup.',
       },
       {
-        stepTitle: '2. Confirm Ready Reservations',
+        stepTitle: '2. Ready for Pickup (Hand Over Keys)',
         detail:
-          'If a booking is in REQUIREMENTS_REVIEW and both payment & IDs are valid, click the green "Confirm" button so it moves to CONFIRMED (Ready for Pickup).',
+          'Confirmed bookings move automatically to "2. Ready for Pickup" (and show up in "Today’s Dispatch" on pickup day). When the renter arrives, click "Release & Collect Balance", record the remaining balance paid, and hand over the keys.',
+        tip: 'Need a partner unit? Click "Dispatch GC" inside the booking to copy a ready-made trip sheet for your Messenger/Viber driver group chat.',
       },
       {
-        stepTitle: '3. Hand Over Keys (Release & Collect Balance)',
+        stepTitle: '3. Out on Road (Return & Refund Deposit)',
         detail:
-          'On pickup day, click "Release & Collect Balance". Enter how the customer paid the remaining balance (Cash, GCash, or BDO) and submit. The booking automatically changes to ONGOING.',
-        tip: 'Need a partner unit? Click "Dispatch GC" to copy a ready-made trip sheet for your Messenger/Viber driver group chat.',
+          'Cars currently out with customers are tracked in "3. Out on Road" (overdue returns automatically show a red warning at the top). When the car returns, click "Return & Complete" to inspect the unit, refund the ₱1,000 security deposit, and free the car on the calendar.',
       },
       {
-        stepTitle: '4. Close the Trip (Return & Complete)',
+        stepTitle: '4. Done / History',
         detail:
-          'When the car comes back, click "Return & Complete". Inspect fuel and condition, confirm the ₱1,000 security deposit refund, and submit so the car becomes available again.',
+          'All finished, cancelled, and expired reservations are stored cleanly in "4. Done / History" for reference.',
       },
     ],
   },
