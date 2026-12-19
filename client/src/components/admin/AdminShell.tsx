@@ -395,11 +395,11 @@ export const AdminShell: React.FC<AdminShellProps> = ({
               <button
                 type="button"
                 onClick={onOpenPhoneSimulator}
-                title="Preview mobile experience"
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70 transition-colors"
+                title="View Admin Panel in Mobile Mode"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-amber-300 hover:text-white bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition-colors"
               >
                 <Smartphone className="w-3.5 h-3.5 text-amber-400" />
-                <span className="hidden xl:inline">Mobile Preview</span>
+                <span>Mobile Mode</span>
               </button>
             )}
 
@@ -445,8 +445,8 @@ export const AdminShell: React.FC<AdminShellProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => handleSelect(item.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[10px] font-bold transition-colors ${
-                  isActive ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200'
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[46px] rounded-xl text-[10px] font-bold transition-colors ${
+                  isActive ? 'text-blue-400 bg-blue-500/10' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
                 <Icon className="w-4.5 h-4.5" />

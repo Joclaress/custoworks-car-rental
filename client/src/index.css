@@ -175,4 +175,19 @@ input.bg-slate-50::-webkit-calendar-picker-indicator {
   }
 }
 
+/* Mobile-safe native date/time inputs & instant tap response inside Admin Console */
+.admin-console input[type='datetime-local'],
+.admin-console input[type='date'],
+.admin-console input[type='time'] {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.admin-console button,
+.admin-console a,
+.admin-console select {
+  touch-action: manipulation;
+}
+
 
