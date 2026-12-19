@@ -24,6 +24,7 @@ import {
   Clock,
   GanttChart,
   LayoutGrid,
+  List,
   Plus,
   Wrench,
   XCircle,
@@ -61,7 +62,7 @@ interface AdminFleetCalendarProps {
   onOpenBookingById?: (bookingId: string) => void;
 }
 
-type ViewMode = 'TIMELINE' | 'MONTH';
+type ViewMode = 'TIMELINE' | 'DAY_LIST' | 'MONTH';
 
 const INACTIVE_STATUSES = ['COMPLETED', 'CANCELLED', 'REJECTED', 'EXPIRED'];
 
@@ -261,31 +262,43 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
       {/* Top Toolbar: View Switcher + Filter + Date Navigation */}
       <div className="px-4 sm:px-5 py-4 bg-[#0b1220] border-b border-slate-800/90 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* View Toggle */}
-          <div className="inline-flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1">
+          {/* View Toggle (Works on Mobile & Desktop) */}
+          <div className="inline-flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setViewMode('TIMELINE')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 viewMode === 'TIMELINE'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <GanttChart className="w-3.5 h-3.5" />
-              <span>Fleet Timeline</span>
+              <GanttChart className="w-3.5 h-3.5 shrink-0" />
+              <span>Timeline</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('DAY_LIST')}
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === 'DAY_LIST'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <List className="w-3.5 h-3.5 shrink-0" />
+              <span>Day List</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('MONTH')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 viewMode === 'MONTH'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Month View</span>
+              <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+              <span>Month</span>
             </button>
           </div>
 
@@ -294,7 +307,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
             <select
               value={selectedVehicleId}
               onChange={(e) => onSelectVehicleId(e.target.value)}
-              className="bg-slate-900 border border-slate-700/90 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-blue-500 max-w-[240px]"
+              className="w-full sm:w-auto bg-slate-900 border border-slate-700/90 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-blue-500 sm:max-w-[240px]"
             >
               <option value="">All Fleet Units ({vehicles.length})</option>
               {vehicles.map((v) => (
@@ -308,7 +321,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
 
         {/* Date Range Navigation */}
         <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2">
-          {viewMode === 'TIMELINE' ? (
+          {viewMode === 'TIMELINE' || viewMode === 'DAY_LIST' ? (
             <>
               <div className="inline-flex items-center bg-slate-900 border border-slate-800 rounded-xl p-0.5 text-[11px] font-bold">
                 <button
@@ -399,14 +412,14 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
       </div>
 
       {/* ================================================================= */}
-      {/* VIEW 1: FLEET SCHEDULE TIMELINE (EASIEST CAR-BY-CAR DISPATCH VIEW) */}
+      {/* VIEW 1 & 2: FLEET TIMELINE GRID (MOBILE+DESKTOP) & DAY LIST VIEW  */}
       {/* ================================================================= */}
-      {viewMode === 'TIMELINE' && (
+      {(viewMode === 'TIMELINE' || viewMode === 'DAY_LIST') && (
         <div className="space-y-0">
           {/* Range Label + Legend */}
-          <div className="px-4 sm:px-5 py-2.5 bg-slate-950/50 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="px-3.5 sm:px-5 py-2.5 bg-slate-950/50 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <span className="font-bold text-slate-300 flex items-center gap-1.5">
-              <CalendarIcon className="w-3.5 h-3.5 text-blue-400" />
+              <CalendarIcon className="w-3.5 h-3.5 text-blue-400 shrink-0" />
               <span>
                 {format(timelineDays[0], 'MMM d')} – {format(timelineDays[timelineDays.length - 1], 'MMM d, yyyy')}
               </span>
@@ -414,28 +427,27 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                 · Tap any green Free cell to book that unit immediately
               </span>
             </span>
-            <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-[10px] sm:text-[11px] font-semibold text-slate-400">
+              <span className="inline-flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded bg-emerald-500/40 border border-emerald-400" /> Free
               </span>
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded bg-rose-500" /> Booked
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded bg-purple-500" /> On the Road
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded bg-purple-500" /> On Road
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded bg-amber-500" /> Maintenance
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded bg-amber-500" /> Maint
               </span>
             </div>
           </div>
 
           {visibleVehicles.length === 0 ? (
             <div className="p-10 text-center text-slate-400 text-xs">No vehicles found.</div>
-          ) : (
-            <>
-              {/* MOBILE-FIRST DAY STRIP + FULL-WIDTH UNIT CARDS (ZERO AWKWARD HORIZONTAL TABLE SCROLL) */}
-              <div className="md:hidden p-3.5 space-y-3.5">
+          ) : viewMode === 'DAY_LIST' ? (
+            /* DAY LIST VIEW (1-THUMB MOBILE & DESKTOP CARDS) */
+            <div className="p-3.5 sm:p-5 space-y-3.5">
                 {/* Swipeable Day Selector Strip */}
                 <div className="flex items-center gap-1.5 overflow-x-auto admin-scroll pb-1">
                   {timelineDays.map((day) => {
@@ -639,14 +651,25 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                     })}
                 </div>
               </div>
-
-              {/* DESKTOP GANTT MATRIX TABLE */}
-              <div className="hidden md:block overflow-x-auto admin-scroll">
-                <table className="w-full border-collapse min-w-[740px]">
+          ) : (
+            /* FLEET TIMELINE GANTT MATRIX — WORKS ON BOTH MOBILE (SWIPEABLE) AND DESKTOP */
+            <div>
+              <div className="md:hidden px-3.5 py-1.5 bg-blue-500/10 border-b border-blue-500/20 text-[10px] font-bold text-blue-300 flex items-center justify-between">
+                <span>Swipe dates left / right →</span>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('DAY_LIST')}
+                  className="underline text-white"
+                >
+                  Switch to Day List
+                </button>
+              </div>
+              <div className="overflow-x-auto admin-scroll">
+                <table className="w-full border-collapse min-w-[660px] sm:min-w-[740px]">
                 <thead>
                   <tr className="bg-[#0b1220] border-b border-slate-800">
-                    <th className="sticky left-0 z-20 bg-[#0b1220] text-left px-4 py-3 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 border-r border-slate-800 w-[210px] min-w-[190px]">
-                      Vehicle Unit ({visibleVehicles.length})
+                    <th className="sticky left-0 z-20 bg-[#0b1220] text-left px-2.5 sm:px-4 py-2.5 sm:py-3 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-slate-400 border-r border-slate-800 w-[132px] min-w-[126px] sm:w-[210px] sm:min-w-[190px]">
+                      Unit ({visibleVehicles.length})
                     </th>
                     {timelineDays.map((day) => {
                       const today = isToday(day);
@@ -656,7 +679,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                         <th
                           key={day.toISOString()}
                           onClick={() => setSelectedDay(day)}
-                          className={`px-2 py-2.5 text-center border-r border-slate-800/60 cursor-pointer transition-colors min-w-[92px] ${
+                          className={`px-1.5 sm:px-2 py-2 sm:py-2.5 text-center border-r border-slate-800/60 cursor-pointer transition-colors min-w-[82px] sm:min-w-[92px] ${
                             today
                               ? 'bg-blue-600/15'
                               : isSel
@@ -699,17 +722,17 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                     const isPermMaint = vehicle.status === 'MAINTENANCE' || vehicle.status === 'UNAVAILABLE';
                     return (
                       <tr key={vehicle.id} className="hover:bg-slate-900/40 transition-colors">
-                        {/* Sticky Vehicle Column */}
-                        <td className="sticky left-0 z-10 bg-[#0e1525] px-4 py-3 border-r border-slate-800 align-middle">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-blue-400 flex items-center justify-center shrink-0">
+                        {/* Sticky Vehicle Column (Compact on Mobile, Spacious on Desktop) */}
+                        <td className="sticky left-0 z-10 bg-[#0e1525] px-2.5 sm:px-4 py-2.5 sm:py-3 border-r border-slate-800 align-middle">
+                          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                            <div className="hidden sm:flex w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-blue-400 items-center justify-center shrink-0">
                               <Car className="w-4 h-4" />
                             </div>
                             <div className="min-w-0">
-                              <p className="text-xs font-extrabold text-white truncate max-w-[140px]" title={vehicle.name}>
+                              <p className="text-[11px] sm:text-xs font-extrabold text-white truncate max-w-[112px] sm:max-w-[140px]" title={vehicle.name}>
                                 {vehicle.name}
                               </p>
-                              <p className="text-[10px] font-mono text-slate-400 truncate">
+                              <p className="text-[9px] sm:text-[10px] font-mono text-slate-400 truncate max-w-[112px] sm:max-w-[140px]">
                                 {vehicle.plateNumber || 'No Plate'} · {vehicle.transmission}
                               </p>
                             </div>
@@ -824,7 +847,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                 </tbody>
               </table>
               </div>
-            </>
+            </div>
           )}
         </div>
       )}

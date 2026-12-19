@@ -1909,7 +1909,19 @@ export const AdminDashboardPage: React.FC = () => {
         {/* TAB 3: FULL-SCREEN CALENDAR */}
         {activeTab === 'CALENDAR' && (
           <div className="space-y-5 animate-fadeIn">
-            {/* Live Available Units Checker & Manual Calendar Booking */}
+            {/* Primary Interactive Fleet Calendar FIRST so mobile & desktop see the calendar immediately! */}
+            <AdminFleetCalendar
+              events={calendarEvents}
+              vehicles={vehicles}
+              selectedVehicleId={selectedVehicleId}
+              onSelectVehicleId={setSelectedVehicleId}
+              onQuickBook={(vehicleId, date) =>
+                setCalendarQuickBook({ vehicleId, date, key: Date.now() })
+              }
+              onOpenBookingById={(bookingId) => setActionModalBookingId(bookingId)}
+            />
+
+            {/* Live Available Units Checker, Add Manual Booking & Add Fleet Units */}
             <AdminCalendarAvailabilityPanel
               vehicles={vehicles}
               destinations={destinations}
@@ -1920,17 +1932,6 @@ export const AdminDashboardPage: React.FC = () => {
               onBookingCreated={async () => {
                 await Promise.all([fetchCalendar(), fetchBookings(), fetchStats()]);
               }}
-            />
-
-            <AdminFleetCalendar
-              events={calendarEvents}
-              vehicles={vehicles}
-              selectedVehicleId={selectedVehicleId}
-              onSelectVehicleId={setSelectedVehicleId}
-              onQuickBook={(vehicleId, date) =>
-                setCalendarQuickBook({ vehicleId, date, key: Date.now() })
-              }
-              onOpenBookingById={(bookingId) => setActionModalBookingId(bookingId)}
             />
           </div>
         )}
