@@ -112,9 +112,9 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
     }
   };
 
-  const handleReviewReq = async (reqId: string, action: 'APPROVED' | 'REJECTED') => {
+  const handleReviewReq = async (reqId: string, action: 'APPROVE' | 'REQUEST_REUPLOAD') => {
     let reason: string | undefined;
-    if (action === 'REJECTED') {
+    if (action === 'REQUEST_REUPLOAD') {
       const input = window.prompt('Reason for rejecting document:', 'Blurry or incomplete photo. Please re-upload a clear copy.');
       if (!input) return;
       reason = input;
@@ -123,7 +123,7 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
     setError(null);
     try {
       await api.post(`/requirements/${reqId}/review`, { action, reason });
-      await refreshAll(action === 'APPROVED' ? 'Document approved!' : 'Document rejected.');
+      await refreshAll(action === 'APPROVE' ? 'Document approved!' : 'Document rejected — customer notified to re-upload.');
     } catch (err: any) {
       setError(err?.message || 'Failed to review requirement.');
     } finally {
@@ -224,11 +224,11 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
 
               {/* 4-Step Visual Progress Track */}
               {!isTerminal && (
-                <div className="grid grid-cols-4 gap-2 bg-[#0b1220] border border-slate-800 rounded-2xl p-3">
+                <div className="grid grid-cols-4 gap-1.5 sm:gap-2 bg-[#0b1220] border border-slate-800 rounded-2xl p-2 sm:p-3">
                   {[
                     { num: 1, label: 'Payment', icon: Receipt },
                     { num: 2, label: 'IDs & Confirm', icon: FileCheck2 },
-                    { num: 3, label: 'Release Car', icon: KeyRound },
+                    { num: 3, label: 'Release', icon: KeyRound },
                     { num: 4, label: 'Return', icon: RotateCcw },
                   ].map((s) => {
                     const done = currentStep > s.num;
@@ -237,7 +237,7 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                     return (
                       <div
                         key={s.num}
-                        className={`rounded-xl p-2 text-center border transition-all ${
+                        className={`rounded-xl p-1.5 sm:p-2 text-center border transition-all ${
                           done
                             ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                             : active
@@ -246,10 +246,10 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                         }`}
                       >
                         <div className="flex items-center justify-center gap-1 mb-0.5">
-                          {done ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <Icon className="w-3.5 h-3.5" />}
-                          <span className="text-[10px] font-extrabold">Step {s.num}</span>
+                          {done ? <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400" /> : <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
+                          <span className="text-[9px] sm:text-[10px] font-extrabold">Step {s.num}</span>
                         </div>
-                        <p className="text-[10px] sm:text-[11px] font-bold truncate">{s.label}</p>
+                        <p className="text-[9px] sm:text-[11px] font-bold truncate">{s.label}</p>
                       </div>
                     );
                   })}
@@ -336,14 +336,31 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                             Ref #: {p.referenceNumber || 'N/A'}
                           </p>
                           {p.proofStorageKey && (
-                            <a
-                              href={api.getFileUrl(`/files/payments/${p.id}/proof`)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-400 hover:underline"
-                            >
-                              <ExternalLink className="w-3 h-3" /> Open Receipt Photo
-                            </a>
+                            <div className="pt-1 space-y-1.5">
+                              <a
+                                href={api.getFileUrl(`/files/payments/${p.id}/proof`)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block w-fit"
+                              >
+                                <img
+                                  src={api.getFileUrl(`/files/payments/${p.id}/proof`)}
+                                  alt="Payment receipt"
+                                  onError={(e) => {
+                                    (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                  }}
+                                  className="max-h-36 w-auto rounded-lg border border-slate-700 bg-slate-950 object-contain"
+                                />
+                              </a>
+                              <a
+                                href={api.getFileUrl(`/files/payments/${p.id}/proof`)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-400 hover:underline"
+                              >
+                                <ExternalLink className="w-3 h-3" /> Open Full Receipt Photo
+                              </a>
+                            </div>
                           )}
                         </div>
 
@@ -424,14 +441,31 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                                 <StatusBadge status={req.status} />
                               </div>
                               {latestDoc ? (
-                                <a
-                                  href={api.getFileUrl(`/files/documents/${latestDoc.id}`)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-400 hover:underline"
-                                >
-                                  <ExternalLink className="w-3 h-3" /> View Uploaded File
-                                </a>
+                                <div className="pt-1 space-y-1.5">
+                                  <a
+                                    href={api.getFileUrl(`/files/requirements/${latestDoc.id}`)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="block w-fit"
+                                  >
+                                    <img
+                                      src={api.getFileUrl(`/files/requirements/${latestDoc.id}`)}
+                                      alt={req.name}
+                                      onError={(e) => {
+                                        (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                      }}
+                                      className="max-h-28 w-auto rounded-lg border border-slate-700 bg-slate-950 object-contain"
+                                    />
+                                  </a>
+                                  <a
+                                    href={api.getFileUrl(`/files/requirements/${latestDoc.id}`)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-400 hover:underline"
+                                  >
+                                    <ExternalLink className="w-3 h-3" /> Open Full Uploaded ID
+                                  </a>
+                                </div>
                               ) : (
                                 <span className="text-[11px] text-slate-500">Not uploaded online</span>
                               )}
@@ -442,16 +476,16 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                                 <button
                                   type="button"
                                   disabled={busyAction !== null}
-                                  onClick={() => handleReviewReq(req.id, 'APPROVED')}
-                                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] px-3 py-1.5 rounded-lg transition-colors"
+                                  onClick={() => handleReviewReq(req.id, 'APPROVE')}
+                                  className="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] px-3 py-2 sm:py-1.5 rounded-lg transition-colors"
                                 >
                                   ✓ Approve ID
                                 </button>
                                 <button
                                   type="button"
                                   disabled={busyAction !== null}
-                                  onClick={() => handleReviewReq(req.id, 'REJECTED')}
-                                  className="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-bold text-[11px] px-3 py-1.5 rounded-lg transition-colors"
+                                  onClick={() => handleReviewReq(req.id, 'REQUEST_REUPLOAD')}
+                                  className="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-bold text-[11px] px-3 py-2 sm:py-1.5 rounded-lg transition-colors"
                                 >
                                   Reject
                                 </button>
@@ -548,7 +582,7 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
 
         {/* Modal Footer */}
         {booking && (
-          <div className="px-5 py-3.5 border-t border-slate-800 bg-[#0b1220] flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="px-4 sm:px-5 py-3.5 safe-area-pb border-t border-slate-800 bg-[#0b1220] flex flex-wrap items-center justify-between gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {

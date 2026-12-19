@@ -427,7 +427,14 @@ export const AdminShell: React.FC<AdminShellProps> = ({
             isEmbedMobile ? 'grid' : 'grid lg:hidden'
           } fixed bottom-0 inset-x-0 z-30 grid-cols-5 bg-[#0b1220]/95 backdrop-blur-xl border-t border-slate-800/90 px-1 pt-1.5 pb-2 safe-area-pb`}
         >
-          {(['BOOKINGS', 'CALENDAR', 'QUOTATIONS', 'OVERVIEW'] as AdminTabId[]).map((tabId) => {
+          {(
+            [
+              { id: 'BOOKINGS', shortLabel: 'Bookings' },
+              { id: 'CALENDAR', shortLabel: 'Calendar' },
+              { id: 'QUOTATIONS', shortLabel: 'Quotes' },
+              { id: 'OVERVIEW', shortLabel: 'Stats' },
+            ] as Array<{ id: AdminTabId; shortLabel: string }>
+          ).map(({ id: tabId, shortLabel }) => {
             const item = navItems.find((n) => n.id === tabId);
             if (!item) return null;
             const Icon = item.icon;
@@ -443,7 +450,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
                 }`}
               >
                 <Icon className="w-4.5 h-4.5" />
-                <span className="truncate max-w-[64px]">{item.label}</span>
+                <span className="truncate max-w-[64px]">{shortLabel}</span>
                 {showBadge && (
                   <span
                     className={`absolute top-0.5 right-3 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-black flex items-center justify-center ${

@@ -211,8 +211,8 @@ export const AdminBookingPipeline: React.FC<AdminBookingPipelineProps> = ({
               type="button"
               onClick={() => setStage(s.id)}
               className={`rounded-2xl border p-3.5 text-left transition-all flex flex-col justify-between gap-2 ${
-                active ? s.activeTone : `${s.tone} hover:border-slate-600`
-              }`}
+                s.id === 'TODAY_DISPATCH' ? 'col-span-2 sm:col-span-1' : ''
+              } ${active ? s.activeTone : `${s.tone} hover:border-slate-600`}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">{s.stepLabel}</span>
@@ -374,7 +374,7 @@ export const AdminBookingPipeline: React.FC<AdminBookingPipelineProps> = ({
                         <button
                           type="button"
                           onClick={() => onProcessBooking(b)}
-                          className="flex-1 inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs py-2.5 px-4 rounded-xl transition-colors"
+                          className="w-full sm:w-auto sm:flex-1 inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs py-2.5 px-4 rounded-xl transition-colors"
                         >
                           <span>Review Payment & Approve</span>
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -385,7 +385,7 @@ export const AdminBookingPipeline: React.FC<AdminBookingPipelineProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenRelease(b)}
-                          className="flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs py-2.5 px-4 rounded-xl transition-colors"
+                          className="w-full sm:w-auto sm:flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs py-2.5 px-4 rounded-xl transition-colors"
                         >
                           <KeyRound className="w-3.5 h-3.5" />
                           <span>Release Car & Collect Balance</span>
@@ -396,7 +396,7 @@ export const AdminBookingPipeline: React.FC<AdminBookingPipelineProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenComplete(b)}
-                          className={`flex-1 inline-flex items-center justify-center gap-2 font-extrabold text-xs py-2.5 px-4 rounded-xl transition-colors ${
+                          className={`w-full sm:w-auto sm:flex-1 inline-flex items-center justify-center gap-2 font-extrabold text-xs py-2.5 px-4 rounded-xl transition-colors ${
                             isOverdue
                               ? 'bg-amber-400 hover:bg-amber-300 text-slate-950'
                               : 'bg-emerald-600 hover:bg-emerald-500 text-white'
@@ -411,7 +411,7 @@ export const AdminBookingPipeline: React.FC<AdminBookingPipelineProps> = ({
                         <button
                           type="button"
                           onClick={() => onProcessBooking(b)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-4 rounded-xl transition-colors"
+                          className="w-full sm:w-auto sm:flex-1 inline-flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2.5 px-4 rounded-xl transition-colors"
                         >
                           <span>View Summary</span>
                         </button>
@@ -421,7 +421,7 @@ export const AdminBookingPipeline: React.FC<AdminBookingPipelineProps> = ({
                         <button
                           type="button"
                           onClick={() => onProcessBooking(b)}
-                          className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs py-2.5 px-3 rounded-xl transition-colors"
+                          className="flex-1 sm:flex-none bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs py-2.5 px-3 rounded-xl transition-colors"
                           title="Open full booking details"
                         >
                           Details
