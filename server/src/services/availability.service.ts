@@ -53,7 +53,7 @@ export async function lockAndAssertAvailable(
 
   const vehicle = await tx.vehicle.findFirst({ where: { id: p.vehicleId, deletedAt: null } });
   if (!vehicle) throw AppError.notFound('Vehicle not found');
-  if (!p.ignoreVehicleStatus && (vehicle.status !== 'AVAILABLE' || !vehicle.isPublished))
+  if (!p.ignoreVehicleStatus && vehicle.status !== 'AVAILABLE')
     throw AppError.conflict('This vehicle is currently not available for booking', 'VEHICLE_UNAVAILABLE');
 
   const clash = await tx.booking.findFirst({
