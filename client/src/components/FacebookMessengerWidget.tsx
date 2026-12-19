@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   MessageCircle,
   X,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 
 export const FacebookMessengerWidget: React.FC = () => {
+  const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
   const [selectedFaq, setSelectedFaq] = useState<string | null>(null);
   const [bubbleVisible, setBubbleVisible] = useState(false);
@@ -26,6 +27,11 @@ export const FacebookMessengerWidget: React.FC = () => {
     }, 3000);
     return () => clearTimeout(timer);
   }, []);
+
+  // Never cover the Admin Console UI (especially on mobile screens)
+  if (location.pathname.startsWith('/admin')) {
+    return null;
+  }
 
   const fbMessengerUrl = 'https://m.me/CustoWorkss';
 

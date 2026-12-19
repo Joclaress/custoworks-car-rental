@@ -1,8 +1,12 @@
 import type { Request, Response } from 'express';
+import crypto from 'node:crypto';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../lib/errors';
-import { calendarState, vehicleSchedule } from '../../services/availability.service';
+import { calendarState, lockAndAssertAvailable, vehicleSchedule } from '../../services/availability.service';
 import { rescheduleBooking } from '../../services/booking.service';
+import { computeDuration } from '../../services/pricing.service';
+import { makeReference } from '../../lib/utils';
+import { hashPassword } from '../auth/auth.service';
 import { audit } from '../../services/audit.service';
 import { notifyBooking } from '../../services/notification.service';
 import { invalidateCache } from '../../lib/cache';
@@ -255,5 +259,189 @@ export async function adminDragReschedule(req: Request, res: Response) {
 
   await notifyBooking('BOOKING_RESCHEDULED', bookingId);
   res.json({ booking: result.after });
+}
+
+/**
+ * Staff / Admin Manual Calendar Booking:
+ * Adds a walk-in, phone, or Facebook Messenger reservation directly onto the
+ * live calendar (and Bookings / Dispatch Schedule) so available vs. booked units
+ * stay 100% accurate across Admin and Public availability calendars.
+ */
+export async function createAdminManualBooking(req: Request, res: Response) {
+  const {
+    vehicleId,
+    pickupAt,
+    returnAt,
+    customerName,
+    customerPhone,
+    customerEmail,
+    rentalType = 'SELF_DRIVE',
+    destinationId,
+    totalAmount = 0,
+    reservationFee = 1000,
+    status = 'CONFIRMED',
+    notes,
+  } = req.body || {};
+
+  if (!vehicleId || !UUID_RE.test(String(vehicleId))) {
+    throw AppError.badRequest('Please select a valid vehicle');
+  }
+  if (!pickupAt || !returnAt) {
+    throw AppError.badRequest('Pick-up and return date/time are required');
+  }
+  const cleanName = String(customerName || '').trim();
+  if (!cleanName) {
+    throw AppError.badRequest('Customer name is required');
+  }
+
+  const pickup = new Date(pickupAt);
+  const ret = new Date(returnAt);
+  if (Number.isNaN(pickup.getTime()) || Number.isNaN(ret.getTime()) || !(ret > pickup)) {
+    throw AppError.badRequest('Return date/time must be after pick-up date/time');
+  }
+
+  const normalizedRentalType = rentalType === 'WITH_DRIVER' ? 'WITH_DRIVER' : 'SELF_DRIVE';
+  const allowedStatuses = ['CONFIRMED', 'ONGOING', 'PENDING_PAYMENT'] as const;
+  const normalizedStatus = (allowedStatuses as readonly string[]).includes(String(status))
+    ? (String(status) as (typeof allowedStatuses)[number])
+    : 'CONFIRMED';
+
+  const parsedTotal = Math.max(0, Number(totalAmount) || 0);
+  const parsedResFee = Math.max(0, Number(reservationFee) || 0);
+
+  const vehicle = await prisma.vehicle.findFirst({ where: { id: String(vehicleId), deletedAt: null } });
+  if (!vehicle) throw AppError.notFound('Vehicle not found');
+
+  let targetDest = destinationId && UUID_RE.test(String(destinationId))
+    ? await prisma.destination.findFirst({ where: { id: String(destinationId), deletedAt: null } })
+    : null;
+  if (!targetDest) {
+    targetDest = await prisma.destination.findFirst({
+      where: {
+        deletedAt: null,
+        isActive: true,
+        OR: [{ slug: 'naga-city' }, { name: { contains: 'Naga City', mode: 'insensitive' } }],
+      },
+    });
+  }
+  if (!targetDest) {
+    targetDest = await prisma.destination.findFirst({ where: { deletedAt: null }, orderBy: { sortOrder: 'asc' } });
+  }
+  if (!targetDest) throw AppError.badRequest('No destination configured in system');
+
+  const cleanPhone = String(customerPhone || '').trim() || 'Walk-in / Messenger';
+  const rawEmail = String(customerEmail || '').trim().toLowerCase();
+  const effectiveEmail =
+    rawEmail && rawEmail.includes('@')
+      ? rawEmail
+      : `manual-${Date.now()}-${crypto.randomBytes(3).toString('hex')}@custoworks.ph`;
+
+  let customerUser = await prisma.user.findFirst({ where: { email: effectiveEmail } });
+  if (!customerUser) {
+    const passwordHash = await hashPassword(crypto.randomUUID());
+    customerUser = await prisma.user.create({
+      data: {
+        email: effectiveEmail,
+        fullName: cleanName,
+        phone: cleanPhone,
+        role: 'CUSTOMER',
+        passwordHash,
+      },
+    });
+  }
+
+  const { rentalHours, rentalDays } = computeDuration(pickup, ret);
+  const ratePlan =
+    rentalHours <= 12
+      ? 'HOURS_12'
+      : rentalDays >= 30
+      ? 'MONTHLY'
+      : rentalDays >= 7
+      ? 'WEEKLY'
+      : 'HOURS_24';
+
+  const now = new Date();
+  const reference = makeReference('CW');
+
+  const booking = await prisma.$transaction(async (tx) => {
+    const assignedVehicle = await lockAndAssertAvailable(tx, {
+      vehicleId: vehicle.id,
+      pickupAt: pickup,
+      returnAt: ret,
+    });
+
+    const created = await tx.booking.create({
+      data: {
+        reference,
+        customerId: customerUser!.id,
+        vehicleId: assignedVehicle.id,
+        destinationId: targetDest!.id,
+        rentalType: normalizedRentalType,
+        pickupAt: pickup,
+        returnAt: ret,
+        status: normalizedStatus,
+        customerName: cleanName,
+        customerEmail: effectiveEmail,
+        customerPhone: cleanPhone,
+        purpose: notes ? String(notes).trim() : 'Manual / Walk-in Booking (Added via Admin Calendar)',
+        pickupMethod: 'OFFICE',
+        ratePlan,
+        rentalDays,
+        rentalHours,
+        rentalFee: parsedTotal,
+        totalAmount: parsedTotal,
+        reservationFee: parsedResFee,
+        pricingBreakdown: {
+          source: 'ADMIN_MANUAL_CALENDAR',
+          ratePlan,
+          rentalDays,
+          rentalHours,
+          totalAmount: parsedTotal,
+          reservationFee: parsedResFee,
+          notes: notes ? String(notes).trim() : null,
+        },
+        submittedAt: now,
+        confirmedAt: normalizedStatus === 'CONFIRMED' || normalizedStatus === 'ONGOING' ? now : null,
+        releasedAt: normalizedStatus === 'ONGOING' ? now : null,
+        statusHistory: {
+          create: {
+            fromStatus: null,
+            toStatus: normalizedStatus,
+            actorId: req.user!.id,
+            note: `Manual booking added via Admin Calendar${notes ? `: ${String(notes).trim()}` : ''}`,
+          },
+        },
+        ...(notes && String(notes).trim()
+          ? {
+              notes: {
+                create: {
+                  authorId: req.user!.id,
+                  body: String(notes).trim(),
+                  isInternal: true,
+                },
+              },
+            }
+          : {}),
+      },
+      include: {
+        vehicle: { select: { id: true, name: true, plateNumber: true, category: true, model: true } },
+        destination: { select: { id: true, name: true } },
+      },
+    });
+
+    return created;
+  });
+
+  invalidateCache();
+  await audit({
+    actorId: req.user!.id,
+    action: 'booking.admin_manual_create',
+    entityType: 'booking',
+    entityId: booking.id,
+    details: { reference: booking.reference, vehicleId: booking.vehicleId, status: booking.status },
+    req,
+  });
+
+  res.status(201).json({ booking });
 }
 

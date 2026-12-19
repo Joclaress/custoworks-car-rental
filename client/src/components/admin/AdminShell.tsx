@@ -165,7 +165,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
   );
 
   return (
-    <div className="admin-console min-h-screen bg-[#080d17] text-slate-100 flex selection:bg-blue-600 selection:text-white">
+    <div className="admin-console min-h-screen w-full overflow-x-clip bg-[#080d17] text-slate-100 flex selection:bg-blue-600 selection:text-white">
       {/* Desktop Left Sidebar */}
       {!isEmbedMobile && (
         <aside
@@ -279,7 +279,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
 
       {/* Mobile / Tablet Slide-Over Drawer */}
       {mobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className={`fixed inset-0 z-50 ${isEmbedMobile ? 'flex' : 'lg:hidden flex'}`}>
           <div
             className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm"
             onClick={() => setMobileDrawerOpen(false)}
@@ -332,10 +332,10 @@ export const AdminShell: React.FC<AdminShellProps> = ({
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+      <div className="flex-1 min-w-0 w-full flex flex-col min-h-screen overflow-x-clip">
         {/* Compact Sticky Top Utility Bar */}
-        <header className="sticky top-0 z-30 h-16 bg-[#0b1220]/90 backdrop-blur-xl border-b border-slate-800/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 h-14 sm:h-16 bg-[#0b1220]/95 backdrop-blur-xl border-b border-slate-800/80 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
@@ -344,7 +344,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
                 isEmbedMobile ? 'inline-flex' : 'inline-flex lg:hidden'
               } p-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-slate-200 transition-colors shrink-0`}
             >
-              <Menu className="w-4.5 h-4.5" />
+              <Menu className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </button>
 
             <div className="hidden sm:flex w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 items-center justify-center shrink-0">
@@ -368,16 +368,16 @@ export const AdminShell: React.FC<AdminShellProps> = ({
           </div>
 
           {/* Right Quick Actions */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {onOpenGuide && (
               <button
                 type="button"
                 onClick={onOpenGuide}
                 title="Open step-by-step instructions for this page"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-blue-300 hover:text-white bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold text-blue-300 hover:text-white bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 transition-colors"
               >
-                <HelpCircle className="w-3.5 h-3.5 text-blue-400" />
-                <span>How-To Guide</span>
+                <HelpCircle className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-blue-400" />
+                <span className="hidden sm:inline">How-To Guide</span>
               </button>
             )}
 
@@ -385,9 +385,9 @@ export const AdminShell: React.FC<AdminShellProps> = ({
               type="button"
               onClick={onRefresh}
               title="Refresh live operations data"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70 transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70 transition-colors"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-400' : ''}`} />
+              <RefreshCw className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${refreshing ? 'animate-spin text-blue-400' : ''}`} />
               <span className="hidden md:inline">Sync</span>
             </button>
 
@@ -406,18 +406,65 @@ export const AdminShell: React.FC<AdminShellProps> = ({
             <button
               type="button"
               onClick={onAddVehicle}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 shadow-sm shadow-blue-600/25 transition-colors"
+              title="Add New Vehicle"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 shadow-sm shadow-blue-600/25 transition-colors"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               <span className="hidden sm:inline">Add Vehicle</span>
             </button>
           </div>
         </header>
 
         {/* Page Content Canvas */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <main className="flex-1 w-full min-w-0 max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 lg:pb-8 space-y-5 sm:space-y-6">
           {children}
         </main>
+
+        {/* Mobile Bottom Quick-Navigation Bar */}
+        <nav
+          aria-label="Mobile Admin Navigation"
+          className={`${
+            isEmbedMobile ? 'grid' : 'grid lg:hidden'
+          } fixed bottom-0 inset-x-0 z-30 grid-cols-5 bg-[#0b1220]/95 backdrop-blur-xl border-t border-slate-800/90 px-1 pt-1.5 pb-2 safe-area-pb`}
+        >
+          {(['OVERVIEW', 'BOOKINGS', 'CALENDAR', 'PAYMENTS'] as AdminTabId[]).map((tabId) => {
+            const item = navItems.find((n) => n.id === tabId);
+            if (!item) return null;
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            const showBadge = item.badge !== undefined && item.badge > 0;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelect(item.id)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[10px] font-bold transition-colors ${
+                  isActive ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Icon className="w-4.5 h-4.5" />
+                <span className="truncate max-w-[64px]">{item.label}</span>
+                {showBadge && (
+                  <span
+                    className={`absolute top-0.5 right-3 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-black flex items-center justify-center ${
+                      item.badgeTone === 'amber' ? 'bg-amber-400 text-slate-950' : 'bg-blue-500 text-white'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileDrawerOpen(true)}
+            className="flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[10px] font-bold text-slate-400 hover:text-white transition-colors"
+          >
+            <Menu className="w-4.5 h-4.5" />
+            <span>More</span>
+          </button>
+        </nav>
       </div>
     </div>
   );

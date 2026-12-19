@@ -111,23 +111,28 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabId, StepGuideDefinition> = {
   },
   CALENDAR: {
     tabId: 'CALENDAR',
-    title: 'How to Use the Fleet Calendar',
-    summary: 'Check date availability visually and block maintenance dates so customers cannot book a car under repair.',
+    title: 'How to Check Available Units & Add Manual Bookings',
+    summary: 'See which cars are free on any date, add walk-in / Messenger bookings onto the calendar, or block maintenance dates.',
     quickSteps: [
-      'Filter by a specific vehicle (or view All Vehicles)',
-      'Green/Blue/Red blocks show active holds and ongoing trips',
-      'Click "+ Block Maintenance Dates" to lock a car for PMS or repair',
+      'Pick Check-in & Return dates (or tap Today / Tomorrow / Weekend) to see Available vs. Booked units',
+      'Click "Book This Unit" or "+ Add Manual Booking" to log walk-in or Messenger rentals',
+      'Click "Block Maintenance" to lock a car for PMS or repair',
     ],
     detailedSteps: [
       {
-        stepTitle: '1. Check Vehicle Schedule',
+        stepTitle: '1. Check Available Units Instantly',
         detail:
-          'Use the "Filter Vehicle" dropdown to inspect a single car’s upcoming trips, or leave it on "All Vehicles" to see the full garage timeline.',
+          'Set the Pick-up and Return date/time at the top (or click Today, Tomorrow, 3 Days, Weekend). Green cards show free units ready to rent; red cards show who booked the unit and when it returns.',
       },
       {
-        stepTitle: '2. Block Maintenance / Personal Use Dates',
+        stepTitle: '2. Add Manual / Messenger / Walk-in Bookings',
         detail:
-          'Click "+ Block Maintenance Dates", pick the vehicle, set start/end date & reason (e.g., Oil Change / PMS), and save. Online customers will not be able to book that unit during those hours.',
+          'Click "+ Add Manual Booking" (or "Book This Unit" on any green card), enter customer name, phone, mode, and amount, then save. It immediately blocks the unit on both Admin and Public calendars so no one can double-book it.',
+      },
+      {
+        stepTitle: '3. Block Maintenance / Personal Use Dates',
+        detail:
+          'Click "Block Maintenance", pick the vehicle, set start/end date & reason (e.g., Oil Change / PMS), and save.',
       },
     ],
   },

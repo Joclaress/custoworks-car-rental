@@ -33,6 +33,7 @@ describe('HTTP Security, CORS & Middleware Integration Tests', () => {
       { method: 'DELETE', path: '/api/contact/admin/quotations/QT-1' },
       { method: 'GET', path: '/api/contact/admin/quotations/QT-1/pdf' },
       { method: 'POST', path: '/api/contact/admin/quotations/QT-1/send', body: { customerEmail: 'victim@example.com' } },
+      { method: 'POST', path: '/api/calendar/admin/manual-booking', body: { customerName: 'Test' } },
     ];
 
     for (const ep of endpoints) {

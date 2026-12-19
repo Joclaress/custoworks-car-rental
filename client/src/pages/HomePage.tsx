@@ -272,114 +272,115 @@ export const HomePage: React.FC = () => {
           <div className="absolute -top-24 -right-24 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none" />
         </div>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-20 lg:py-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-center">
             {/* Left Copy Column (7 cols) */}
-            <div className="lg:col-span-7 text-white space-y-6">
-              <div className="inline-flex items-center gap-2 bg-white/10 border border-white/15 backdrop-blur-md px-3.5 py-1.5 rounded-full text-xs font-semibold text-blue-200">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>Naga City & Bicol Region • 24/7 Instant Booking</span>
+            <div className="lg:col-span-7 text-white space-y-5 sm:space-y-6 min-w-0">
+              <div className="inline-flex items-center gap-2 bg-white/10 border border-white/15 backdrop-blur-md px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-blue-200 max-w-full">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                <span className="truncate">Naga City & Bicol Region • 24/7 Instant Booking</span>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight leading-[1.08] text-white">
+              <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight leading-[1.1] text-white">
                 Clean, Modern Cars in Naga City.{' '}
                 <span className="text-blue-400">Ready in Minutes.</span>
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl font-normal">
+              <p className="text-sm sm:text-lg text-slate-300 leading-relaxed max-w-xl font-normal">
                 Reserve well-maintained sedans, 7-seater MPVs, and 15-passenger vans with transparent rates, real-time calendar availability, and instant ₱1,000 date lock.
               </p>
 
               {/* Quick Secondary Links */}
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
                 <Link
                   to="/vehicles"
-                  className="inline-flex items-center gap-2 bg-white text-brand-navy hover:bg-slate-100 font-bold text-sm px-5 py-3 rounded-xl shadow-sm transition-all"
+                  className="inline-flex items-center gap-2 bg-white text-brand-navy hover:bg-slate-100 font-bold text-xs sm:text-sm px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl shadow-sm transition-all"
                 >
                   <span>Browse Fleet</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
                   to="/rates"
-                  className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-sm px-5 py-3 rounded-xl transition-all"
+                  className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-xs sm:text-sm px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl transition-all"
                 >
-                  <span>View Official Rates</span>
+                  <span>Official Rates</span>
                 </Link>
               </div>
 
               {/* Clean Trust Metrics Strip */}
-              <div className="pt-6 border-t border-white/10 grid grid-cols-3 gap-4 max-w-lg">
+              <div className="pt-5 sm:pt-6 border-t border-white/10 grid grid-cols-3 gap-3 sm:gap-4 max-w-lg">
                 <div>
-                  <p className="text-lg sm:text-xl font-extrabold text-white">₱1,000</p>
-                  <p className="text-[11px] text-slate-400 font-medium">Hold & Refundable Deposit</p>
+                  <p className="text-base sm:text-xl font-extrabold text-white">₱1,000</p>
+                  <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium leading-tight mt-0.5">Hold & Deposit</p>
                 </div>
                 <div>
-                  <p className="text-lg sm:text-xl font-extrabold text-white">3 Steps</p>
-                  <p className="text-[11px] text-slate-400 font-medium">No Account Needed</p>
+                  <p className="text-base sm:text-xl font-extrabold text-white">3 Steps</p>
+                  <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium leading-tight mt-0.5">No Account Needed</p>
                 </div>
                 <div>
-                  <p className="text-lg sm:text-xl font-extrabold text-white">24/7</p>
-                  <p className="text-[11px] text-slate-400 font-medium">Naga & Bicol Support</p>
+                  <p className="text-base sm:text-xl font-extrabold text-white">24/7</p>
+                  <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium leading-tight mt-0.5">Naga & Bicol Support</p>
                 </div>
               </div>
             </div>
 
             {/* Right Embedded Booking Widget Card (5 cols) */}
-            <div className="lg:col-span-5">
-              <div className="bg-white rounded-3xl shadow-elevated border border-slate-200/80 p-5 sm:p-6 space-y-5">
+            <div className="lg:col-span-5 min-w-0 w-full">
+              <div className="bg-white rounded-2xl sm:rounded-3xl shadow-elevated border border-slate-200/80 p-4 sm:p-6 space-y-4 sm:space-y-5">
                 {/* Segmented Service Toggle */}
                 <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl">
                   <button
                     type="button"
                     onClick={() => setHeroTab('RENTAL')}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                    className={`py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                       heroTab === 'RENTAL'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
-                    <Car className="w-3.5 h-3.5 text-brand-blue" />
-                    <span>Car Rental</span>
+                    <Car className="w-3.5 h-3.5 text-brand-blue shrink-0" />
+                    <span className="truncate">Car Rental</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setHeroTab('TRANSFER')}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                    className={`py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                       heroTab === 'TRANSFER'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
-                    <Plane className="w-3.5 h-3.5 text-brand-blue" />
-                    <span>Airport / Map Transfer</span>
+                    <Plane className="w-3.5 h-3.5 text-brand-blue shrink-0" />
+                    <span className="truncate sm:hidden">Transfers</span>
+                    <span className="hidden sm:inline truncate">Airport / Map Transfer</span>
                   </button>
                 </div>
 
                 {heroTab === 'RENTAL' ? (
-                  <form onSubmit={handleSearch} className="space-y-4">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
+                  <form onSubmit={handleSearch} className="space-y-3.5 sm:space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="min-w-0">
                         <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                           Mode
                         </label>
                         <select
                           value={rentalType}
                           onChange={(e) => setRentalType(e.target.value)}
-                          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-brand-blue focus:border-brand-blue focus:outline-none"
+                          className="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm sm:text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-brand-blue focus:border-brand-blue focus:outline-none"
                         >
                           <option value="SELF_DRIVE">Self-Drive</option>
                           <option value="WITH_DRIVER">With Driver</option>
                         </select>
                       </div>
 
-                      <div>
+                      <div className="min-w-0">
                         <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                           Destination
                         </label>
                         <select
                           value={destinationId}
                           onChange={(e) => setDestinationId(e.target.value)}
-                          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-brand-blue focus:border-brand-blue focus:outline-none"
+                          className="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm sm:text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-brand-blue focus:border-brand-blue focus:outline-none"
                         >
                           {destinations.map((d) => (
                             <option key={d.id} value={d.id}>
@@ -391,7 +392,7 @@ export const HomePage: React.FC = () => {
                     </div>
 
                     <div className="space-y-3">
-                      <div>
+                      <div className="min-w-0">
                         <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                           Pick-up Date & Time
                         </label>
@@ -399,10 +400,10 @@ export const HomePage: React.FC = () => {
                           type="datetime-local"
                           value={pickupDate}
                           onChange={(e) => setPickupDate(e.target.value)}
-                          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-brand-blue focus:border-brand-blue focus:outline-none"
+                          className="w-full min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm sm:text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-brand-blue focus:border-brand-blue focus:outline-none"
                         />
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                           Return Date & Time
                         </label>
@@ -410,7 +411,7 @@ export const HomePage: React.FC = () => {
                           type="datetime-local"
                           value={returnDate}
                           onChange={(e) => setReturnDate(e.target.value)}
-                          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-brand-blue focus:border-brand-blue focus:outline-none"
+                          className="w-full min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm sm:text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-brand-blue focus:border-brand-blue focus:outline-none"
                         />
                       </div>
                     </div>

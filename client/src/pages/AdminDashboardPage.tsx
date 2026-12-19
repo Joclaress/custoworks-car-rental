@@ -17,6 +17,7 @@ import {
   AdminTabQuickGuide,
   AdminWorkflowStepper,
 } from '../components/admin/AdminGuideDrawer';
+import { AdminCalendarAvailabilityPanel } from '../components/admin/AdminCalendarAvailabilityPanel';
 import { formatPeso, formatDate } from '../lib/utils';
 import {
   LayoutDashboard,
@@ -750,9 +751,8 @@ export const AdminDashboardPage: React.FC = () => {
 
   const fetchCalendar = async () => {
     try {
-      const q = selectedVehicleId ? `?vehicleId=${selectedVehicleId}` : '';
-      const res = await api.get<{ events: any[] }>(`/calendar/admin/events${q}`);
-      setCalendarEvents(res.events);
+      const res = await api.get<{ events: any[] }>('/calendar/admin/events', { forceRefresh: true });
+      setCalendarEvents(res.events || []);
     } catch (err) {
       console.error(err);
     }
@@ -2204,30 +2204,38 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* TAB 3: FULL-SCREEN CALENDAR */}
         {activeTab === 'CALENDAR' && (
-          <div className="space-y-6">
-            <div className="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md flex flex-wrap justify-between items-center gap-4">
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-bold text-slate-300">Filter Vehicle:</span>
+          <div className="space-y-5 animate-fadeIn">
+            {/* Live Available Units Checker & Manual Calendar Booking */}
+            <AdminCalendarAvailabilityPanel
+              vehicles={vehicles}
+              destinations={destinations}
+              calendarEvents={calendarEvents}
+              onOpenBlockModal={() => setBlockModalOpen(true)}
+              onBookingCreated={async () => {
+                await Promise.all([fetchCalendar(), fetchBookings(), fetchStats()]);
+              }}
+            />
+
+            {/* Calendar Vehicle Filter Bar */}
+            <div className="bg-[#0e1525] p-4 rounded-2xl border border-slate-800/90 flex flex-wrap justify-between items-center gap-3">
+              <div className="flex items-center gap-3 w-full sm:w-auto">
+                <span className="text-xs font-bold text-slate-300 shrink-0">Filter Calendar:</span>
                 <select
                   value={selectedVehicleId}
                   onChange={(e) => setSelectedVehicleId(e.target.value)}
-                  className="bg-slate-800 border border-slate-700 text-slate-200 rounded-xl px-3 py-1.5 text-xs font-medium focus:outline-none focus:border-blue-500"
+                  className="flex-1 sm:flex-none bg-slate-900 border border-slate-700 text-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-blue-500"
                 >
-                  <option value="">All Vehicles</option>
+                  <option value="">All Vehicles ({vehicles.length})</option>
                   {vehicles.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {v.name}
+                      {v.name} {v.plateNumber ? `(${v.plateNumber})` : ''}
                     </option>
                   ))}
                 </select>
               </div>
-
-              <button
-                onClick={() => setBlockModalOpen(true)}
-                className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-md transition-all"
-              >
-                <Plus className="w-4 h-4" /> Block Maintenance Dates
-              </button>
+              <span className="text-[11px] text-slate-400">
+                Click any date on the calendar below to see full unit breakdown.
+              </span>
             </div>
 
             <InteractiveCalendar
@@ -2555,8 +2563,9 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl overflow-hidden">
-              <table className="w-full text-left text-xs">
+            <div className="bg-[#0e1525] rounded-2xl border border-slate-800/90 overflow-hidden">
+              <div className="overflow-x-auto admin-scroll">
+                <table className="w-full text-left text-xs min-w-[680px]">
                 <thead className="bg-slate-850/90 border-b border-slate-800 font-bold text-slate-400 uppercase tracking-wider text-[11px]">
                   <tr>
                     <th className="p-3.5">Booking</th>
@@ -2628,6 +2637,7 @@ export const AdminDashboardPage: React.FC = () => {
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           </div>
         )}
@@ -5091,11 +5101,12 @@ export const AdminDashboardPage: React.FC = () => {
         const height = simulatorOrientation === 'PORTRAIT' ? activeDevice.height : activeDevice.width;
 
         const navRoutes = [
-          { label: '🛍️ Customer: Booking (/book)', url: '/book' },
-          { label: '🏠 Customer: Home (/)', url: '/' },
-          { label: '🔍 Customer: Tracking (/track)', url: '/track' },
-          { label: '🚗 Customer: Rates (/prices)', url: '/prices' },
-          { label: '⚙️ Admin: Mobile Console', url: '/admin?mobile_sim=1' },
+          { label: 'Front Page (/)', url: '/' },
+          { label: 'Booking (/book)', url: '/book' },
+          { label: 'Fleet (/vehicles)', url: '/vehicles' },
+          { label: 'Rates (/rates)', url: '/rates' },
+          { label: 'Track (/track)', url: '/track' },
+          { label: 'Admin Mobile (/admin)', url: '/admin?mobile_sim=1' },
         ];
 
         return (
@@ -5209,44 +5220,52 @@ export const AdminDashboardPage: React.FC = () => {
 
             {/* Realistic Smartphone Chassis Frame */}
             <div
-              className="my-auto transition-transform duration-200"
+              className="mx-auto my-2 shrink-0 flex justify-center"
               style={{
-                transform: `scale(${simulatorZoom})`,
-                transformOrigin: 'top center',
+                width: `${Math.ceil((width + 24) * simulatorZoom)}px`,
+                height: `${Math.ceil((height + 24) * simulatorZoom)}px`,
               }}
             >
               <div
-                className="bg-black rounded-[52px] border-[12px] border-slate-900 shadow-2xl shadow-black ring-4 ring-slate-800/80 relative flex flex-col overflow-hidden"
-                style={{ width: `${width + 24}px`, height: `${height + 24}px` }}
+                className="transition-transform duration-200 origin-top-left"
+                style={{
+                  transform: `scale(${simulatorZoom})`,
+                  width: `${width + 24}px`,
+                  height: `${height + 24}px`,
+                }}
               >
-                {/* Dynamic Island / Top Notch */}
-                {simulatorOrientation === 'PORTRAIT' && (
-                  <div className="absolute top-2 left-1/2 -translate-x-1/2 w-28 h-6 bg-black rounded-full flex items-center justify-between px-3 z-30 select-none shadow">
-                    <div className="w-2.5 h-2.5 rounded-full bg-slate-900 border border-slate-800" />
-                    <div className="w-2 h-2 rounded-full bg-blue-900/60" />
+                <div
+                  className="bg-black rounded-[44px] border-[12px] border-slate-900 shadow-2xl shadow-black ring-4 ring-slate-800/80 relative flex flex-col overflow-hidden"
+                  style={{ width: `${width + 24}px`, height: `${height + 24}px` }}
+                >
+                  {/* Dynamic Island / Top Notch */}
+                  {simulatorOrientation === 'PORTRAIT' && (
+                    <div className="absolute top-2 left-1/2 -translate-x-1/2 w-28 h-5 bg-black rounded-full flex items-center justify-between px-3 z-30 select-none shadow">
+                      <div className="w-2 h-2 rounded-full bg-slate-900 border border-slate-800" />
+                      <div className="w-2 h-2 rounded-full bg-blue-900/60" />
+                    </div>
+                  )}
+
+                  {/* Status Bar */}
+                  <div className="w-full bg-slate-950 text-slate-400 px-6 pt-2 pb-1 flex items-center justify-between text-[10px] font-mono font-bold select-none z-20 shrink-0 border-b border-slate-900">
+                    <span>9:41 AM</span>
+                    <span className="text-emerald-400 font-sans font-semibold">5G · 100%</span>
                   </div>
-                )}
 
-                {/* Status Bar */}
-                <div className="w-full bg-slate-950 text-slate-400 px-6 pt-2 pb-1 flex items-center justify-between text-[10px] font-mono font-bold select-none z-20 shrink-0 border-b border-slate-900">
-                  <span>9:41 AM</span>
-                  <span className="text-emerald-400 font-sans font-semibold">5G · 100% 🔋</span>
-                </div>
+                  {/* Screen Viewport with Iframe */}
+                  <div className="flex-1 w-full bg-white relative overflow-hidden">
+                    <iframe
+                      key={`${simulatorUrl}-${simulatorDevice}-${simulatorOrientation}`}
+                      src={simulatorUrl}
+                      title="Mobile View Simulator Screen"
+                      className="w-full h-full border-0 block"
+                    />
+                  </div>
 
-                {/* Screen Viewport with Iframe */}
-                <div className="flex-1 w-full h-full bg-white relative overflow-hidden">
-                  <iframe
-                    key={`${simulatorUrl}-${simulatorDevice}-${simulatorOrientation}`}
-                    src={simulatorUrl}
-                    title="Mobile View Simulator Screen"
-                    className="w-full h-full border-0"
-                    style={{ width: `${width}px`, height: `${height}px` }}
-                  />
-                </div>
-
-                {/* Bottom Home Indicator */}
-                <div className="w-full bg-slate-950 py-1.5 flex items-center justify-center select-none z-20 shrink-0">
-                  <div className="w-28 h-1 bg-slate-600 rounded-full" />
+                  {/* Bottom Home Indicator */}
+                  <div className="w-full bg-slate-950 py-1.5 flex items-center justify-center select-none z-20 shrink-0">
+                    <div className="w-28 h-1 bg-slate-600 rounded-full" />
+                  </div>
                 </div>
               </div>
             </div>

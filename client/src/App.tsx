@@ -50,9 +50,9 @@ export const App: React.FC = () => {
     <AuthProvider>
       <BrowserRouter>
         <ScrollToHash />
-        <div className="min-h-screen flex flex-col bg-slate-50">
+        <div className="min-h-screen flex flex-col bg-slate-50 overflow-x-clip w-full">
           <Navbar />
-          <main className="flex-1">
+          <main className="flex-1 min-w-0">
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/vehicles" element={<VehiclesPage />} />
