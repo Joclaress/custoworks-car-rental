@@ -1,6 +1,6 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPeso, formatDate, getStatusColor, getStatusLabel } from '../src/lib/utils.ts';
+import { formatPeso, formatDate, getStatusColor, getStatusLabel, sortVehiclesAscending } from '../src/lib/utils.ts';
 
 describe('client/src/lib/utils', () => {
   it('formatPeso handles numbers, numeric strings, null, undefined, and NaN safely', () => {
@@ -32,5 +32,31 @@ describe('client/src/lib/utils', () => {
     assert.equal(getStatusLabel('PENDING_PAYMENT'), 'PENDING PAYMENT');
     assert.equal(getStatusLabel('REQUIREMENTS_REVIEW'), 'REQUIREMENTS REVIEW');
     assert.equal(getStatusLabel(undefined as any), '');
+  });
+
+  it('sortVehiclesAscending groups Mirage #1-#5 together and orders Sedan -> Xpander -> Innova -> Van', () => {
+    const shuffled = [
+      { name: 'Nissan NV350 Urvan MT', category: 'VAN', seats: 15, model: 'NV350 Urvan' },
+      { name: 'Mitsubishi Mirage G4 AT (Unit #4)', category: 'SEDAN', seats: 5, model: 'Mirage G4' },
+      { name: 'Toyota Innova AT', category: 'SUV_MPV', seats: 8, model: 'Innova' },
+      { name: 'Mitsubishi Mirage G4 AT (Unit #2)', category: 'SEDAN', seats: 5, model: 'Mirage G4' },
+      { name: 'Toyota Vios 2025 AT', category: 'SEDAN', seats: 5, model: 'Vios' },
+      { name: 'Mitsubishi Xpander AT', category: 'SUV_MPV', seats: 7, model: 'Xpander' },
+      { name: 'Mitsubishi Mirage G4 AT (Unit #5)', category: 'SEDAN', seats: 5, model: 'Mirage G4' },
+      { name: 'Mitsubishi Mirage G4 AT', category: 'SEDAN', seats: 5, model: 'Mirage G4' },
+      { name: 'Mitsubishi Mirage G4 AT (Unit #3)', category: 'SEDAN', seats: 5, model: 'Mirage G4' },
+    ];
+    const sorted = sortVehiclesAscending(shuffled).map((v) => v.name);
+    assert.deepEqual(sorted, [
+      'Mitsubishi Mirage G4 AT',
+      'Mitsubishi Mirage G4 AT (Unit #2)',
+      'Mitsubishi Mirage G4 AT (Unit #3)',
+      'Mitsubishi Mirage G4 AT (Unit #4)',
+      'Mitsubishi Mirage G4 AT (Unit #5)',
+      'Toyota Vios 2025 AT',
+      'Mitsubishi Xpander AT',
+      'Toyota Innova AT',
+      'Nissan NV350 Urvan MT',
+    ]);
   });
 });

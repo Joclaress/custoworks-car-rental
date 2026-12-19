@@ -21,7 +21,7 @@ import { AdminFleetCalendar } from '../components/admin/AdminFleetCalendar';
 import { AdminEditVehicleModal } from '../components/admin/AdminEditVehicleModal';
 import { BookingActionModal } from '../components/admin/BookingActionModal';
 import { AdminBookingPipeline } from '../components/admin/AdminBookingPipeline';
-import { formatPeso, formatDate } from '../lib/utils';
+import { formatPeso, formatDate, sortVehiclesAscending } from '../lib/utils';
 import {
   LayoutDashboard,
   Calendar,
@@ -793,15 +793,16 @@ export const AdminDashboardPage: React.FC = () => {
         api.get<{ settings: any }>('/admin/settings'),
         api.get<{ methods: PaymentMethod[] }>('/payments/admin/methods'),
       ]);
-      setVehicles(vRes.vehicles);
+      const sortedVehicles = sortVehiclesAscending(vRes.vehicles);
+      setVehicles(sortedVehicles);
       setDestinations(dRes.destinations);
       setAdditionalFees(fRes.fees);
       setSettings(sRes.settings);
       setPaymentMethods(pRes.methods);
 
-      if (vRes.vehicles.length > 0) {
-        setMatrixVehicleId(vRes.vehicles[0].id);
-        setBlockVehicleId(vRes.vehicles[0].id);
+      if (sortedVehicles.length > 0) {
+        setMatrixVehicleId((prev) => prev || sortedVehicles[0].id);
+        setBlockVehicleId((prev) => prev || sortedVehicles[0].id);
       }
     } catch (err) {
       console.error(err);

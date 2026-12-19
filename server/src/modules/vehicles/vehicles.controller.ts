@@ -189,10 +189,29 @@ export async function adminListVehicles(req: Request, res: Response) {
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
   });
 
-  const ratesMap = await startingRates(vehicles.map((v) => v.id));
+  const categoryRank: Record<string, number> = { SEDAN: 1, SUV_MPV: 2, VAN: 3 };
+  const unitNum = (name: string) => {
+    const m = name.match(/unit\s*#?\s*(\d+)/i);
+    return m ? Number(m[1]) : 1;
+  };
+  const sortedVehicles = [...vehicles].sort((a, b) => {
+    const catDiff = (categoryRank[a.category] ?? 99) - (categoryRank[b.category] ?? 99);
+    if (catDiff !== 0) return catDiff;
+    const seatDiff = (a.seats || 0) - (b.seats || 0);
+    if (seatDiff !== 0) return seatDiff;
+    const mA = (a.model || a.name).replace(/\s*\(Unit\s*#?\d+\)\s*$/i, '').trim().toLowerCase();
+    const mB = (b.model || b.name).replace(/\s*\(Unit\s*#?\d+\)\s*$/i, '').trim().toLowerCase();
+    const mCmp = mA.localeCompare(mB);
+    if (mCmp !== 0) return mCmp;
+    const uDiff = unitNum(a.name) - unitNum(b.name);
+    if (uDiff !== 0) return uDiff;
+    return a.name.localeCompare(b.name, undefined, { numeric: true });
+  });
+
+  const ratesMap = await startingRates(sortedVehicles.map((v) => v.id));
 
   res.json({
-    vehicles: vehicles.map((v) => ({
+    vehicles: sortedVehicles.map((v) => ({
       ...v,
       startingRates: ratesMap[v.id],
     })),
@@ -376,7 +395,7 @@ export async function cloneVehicleUnits(req: Request, res: Response) {
           allowWithDriver: source.allowWithDriver,
           status: 'AVAILABLE',
           isPublished: false, // Extra sibling unit: stays in auto-pool so public website shows 1 clean model card
-          sortOrder: source.sortOrder + unitNumber,
+          sortOrder: source.sortOrder,
         },
       });
 

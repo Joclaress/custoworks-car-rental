@@ -57,3 +57,44 @@ export function getStatusLabel(status?: string | null) {
   return String(status).replace(/_/g, ' ');
 }
 
+const CATEGORY_ORDER: Record<string, number> = {
+  SEDAN: 1,
+  SUV_MPV: 2,
+  VAN: 3,
+};
+
+function extractUnitNumber(name?: string | null): number {
+  if (!name) return 1;
+  const match = name.match(/unit\s*#?\s*(\d+)/i);
+  return match ? Number(match[1]) : 1;
+}
+
+/**
+ * Sorts vehicles cleanly in ascending fleet order:
+ * Category (Sedan -> SUV/MPV -> Van) -> Seats asc -> Model name asc -> Unit # (1, 2, 3, 4, 5).
+ */
+export function sortVehiclesAscending<
+  T extends { category?: string | null; seats?: number | null; model?: string | null; name?: string | null }
+>(list: T[]): T[] {
+  return [...list].sort((a, b) => {
+    const catA = CATEGORY_ORDER[a.category || ''] ?? 99;
+    const catB = CATEGORY_ORDER[b.category || ''] ?? 99;
+    if (catA !== catB) return catA - catB;
+
+    const seatsA = Number(a.seats) || 0;
+    const seatsB = Number(b.seats) || 0;
+    if (seatsA !== seatsB) return seatsA - seatsB;
+
+    const modelA = (a.model || a.name || '').replace(/\s*\(Unit\s*#?\d+\)\s*$/i, '').trim().toLowerCase();
+    const modelB = (b.model || b.name || '').replace(/\s*\(Unit\s*#?\d+\)\s*$/i, '').trim().toLowerCase();
+    const modelCmp = modelA.localeCompare(modelB);
+    if (modelCmp !== 0) return modelCmp;
+
+    const unitA = extractUnitNumber(a.name);
+    const unitB = extractUnitNumber(b.name);
+    if (unitA !== unitB) return unitA - unitB;
+
+    return (a.name || '').localeCompare(b.name || '', undefined, { numeric: true });
+  });
+}
+
