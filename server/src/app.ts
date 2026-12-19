@@ -7,7 +7,7 @@ import path from 'node:path';
 import { env, isProd } from './config/env';
 import { globalLimiter } from './middleware/rateLimit';
 import { errorHandler, notFoundHandler } from './middleware/error';
-import { localPublicDir } from './services/storage.service';
+import { localPublicDir, servePublicDbFallback } from './services/storage.service';
 import { prisma } from './lib/prisma';
 
 import { authRoutes } from './modules/auth/auth.routes';
@@ -60,8 +60,8 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 app.use(globalLimiter);
 
-// Public uploads folder (vehicle photos, public QR codes)
-app.use('/uploads/public', express.static(localPublicDir));
+// Public uploads folder (vehicle photos, public QR codes) with persistent PostgreSQL fallback
+app.use('/uploads/public', express.static(localPublicDir), servePublicDbFallback);
 
 // Health check endpoint with database connectivity check
 app.get('/api/health', async (_req, res) => {

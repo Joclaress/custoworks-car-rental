@@ -1,4 +1,5 @@
-const COMPRESSIBLE_IMAGE_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const COMPRESSIBLE_IMAGE_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
+const ALWAYS_CONVERT_TYPES = new Set(['image/heic', 'image/heif']);
 const SIZE_THRESHOLD_BYTES = 1.2 * 1024 * 1024; // Compress any image over 1.2 MB
 const MAX_DIMENSION_PX = 1800; // Crystal-clear for Driver's Licenses, QR codes, and GCash receipts
 const JPEG_QUALITY = 0.84;
@@ -28,7 +29,7 @@ export async function compressImageIfNeeded(file: File): Promise<File> {
   if (typeof window === 'undefined' || typeof document === 'undefined') return file;
   const mime = (file.type || '').toLowerCase();
   if (!COMPRESSIBLE_IMAGE_TYPES.has(mime)) return file;
-  if (file.size <= SIZE_THRESHOLD_BYTES) return file;
+  if (!ALWAYS_CONVERT_TYPES.has(mime) && file.size <= SIZE_THRESHOLD_BYTES) return file;
 
   try {
     const img = await loadImageFromFile(file);
@@ -72,7 +73,10 @@ export async function compressImageIfNeeded(file: File): Promise<File> {
 export async function compressFormDataImages(formData: FormData): Promise<FormData> {
   const entries = Array.from(formData.entries());
   const hasLargeImage = entries.some(
-    ([, val]) => val instanceof File && COMPRESSIBLE_IMAGE_TYPES.has((val.type || '').toLowerCase()) && val.size > SIZE_THRESHOLD_BYTES
+    ([, val]) =>
+      val instanceof File &&
+      COMPRESSIBLE_IMAGE_TYPES.has((val.type || '').toLowerCase()) &&
+      (ALWAYS_CONVERT_TYPES.has((val.type || '').toLowerCase()) || val.size > SIZE_THRESHOLD_BYTES)
   );
   if (!hasLargeImage) return formData;
 
