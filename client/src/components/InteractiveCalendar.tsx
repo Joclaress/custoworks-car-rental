@@ -176,14 +176,11 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
 
     // If customer selected a specific model like Mirage G4:
     if (selectedVehicle && targetModel) {
-      let fleetTotal =
-        Number(selectedVehicle.availableFleetCount) ||
-        Number(selectedVehicle.fleetCount) ||
-        vehicles.filter((v) => getModelKey(v.model, v.name) === targetModel).length ||
-        1;
-      if (targetModel === 'Mirage G4' && fleetTotal < 5) {
-        fleetTotal = 5;
-      }
+      const siblingCount = vehicles.filter((v) => getModelKey(v.model, v.name) === targetModel).length;
+      const fleetTotal =
+        siblingCount > 0
+          ? siblingCount
+          : Number(selectedVehicle.availableFleetCount) || Number(selectedVehicle.fleetCount) || 1;
 
       // Find all active events belonging to this model
       const modelEvents = activeEventsForDay.filter((ev) => {
@@ -280,17 +277,17 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
     let totalAvailCount = 0;
     const unitList: any[] = [];
 
-    // Ensure all 5 standard fleet models exist in map
+    // Count real fleet units per model from actual database vehicles
     distinctModelNames.forEach((shortName) => {
-      let vFleet = 1;
-      if (shortName === 'Mirage G4') vFleet = 5;
-
-      // Check if vehicles list has custom fleet count
-      const veh = sourceVehicles.find((v) => getModelKey(v.model, v.name) === shortName);
-      if (veh) {
-        vFleet = Number(veh.availableFleetCount) || Number(veh.fleetCount) || (shortName === 'Mirage G4' ? 5 : 1);
-        if (shortName === 'Mirage G4' && vFleet < 5) vFleet = 5;
-      }
+      const matchingVehicles = sourceVehicles.filter((v) => getModelKey(v.model, v.name) === shortName);
+      const veh = matchingVehicles[0];
+      const vFleet =
+        matchingVehicles.length > 0
+          ? Math.max(
+              matchingVehicles.length,
+              Number(veh?.availableFleetCount) || Number(veh?.fleetCount) || 1
+            )
+          : 1;
 
       // Find all active events on this day for this model
       const modelEvents = activeEventsForDay.filter((ev) => {

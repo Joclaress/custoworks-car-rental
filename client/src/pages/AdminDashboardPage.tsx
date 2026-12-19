@@ -4,7 +4,6 @@ import { useAuth } from '../context/AuthContext';
 import { api, clearClientCache } from '../lib/api';
 import { Booking, Vehicle, Payment, Destination, PaymentMethod } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
-import { InteractiveCalendar } from '../components/InteractiveCalendar';
 import { AdminQuotationsTab } from '../components/admin/AdminQuotationsTab';
 import { AdminUsersTab } from '../components/admin/AdminUsersTab';
 import { AdminPartnersTab } from '../components/admin/AdminPartnersTab';
@@ -18,6 +17,7 @@ import {
   AdminWorkflowStepper,
 } from '../components/admin/AdminGuideDrawer';
 import { AdminCalendarAvailabilityPanel } from '../components/admin/AdminCalendarAvailabilityPanel';
+import { AdminFleetCalendar } from '../components/admin/AdminFleetCalendar';
 import { BookingActionModal } from '../components/admin/BookingActionModal';
 import { AdminBookingPipeline } from '../components/admin/AdminBookingPipeline';
 import { formatPeso, formatDate } from '../lib/utils';
@@ -106,6 +106,11 @@ export const AdminDashboardPage: React.FC = () => {
   // Calendar state
   const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
+  const [calendarQuickBook, setCalendarQuickBook] = useState<{
+    vehicleId: string;
+    date: Date;
+    key: number;
+  } | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [destinations, setDestinations] = useState<Destination[]>([]);
 
@@ -779,7 +784,7 @@ export const AdminDashboardPage: React.FC = () => {
   const fetchVehiclesAndMaster = async () => {
     try {
       const [vRes, dRes, fRes, sRes, pRes] = await Promise.all([
-        api.get<{ vehicles: Vehicle[] }>('/vehicles/admin'),
+        api.get<{ vehicles: Vehicle[] }>('/vehicles/admin', { forceRefresh: true }),
         api.get<{ destinations: Destination[] }>('/pricing/admin/destinations'),
         api.get<{ fees: any[] }>('/pricing/admin/additional-fees'),
         api.get<{ settings: any }>('/admin/settings'),
@@ -1888,38 +1893,21 @@ export const AdminDashboardPage: React.FC = () => {
               calendarEvents={calendarEvents}
               onOpenBlockModal={() => setBlockModalOpen(true)}
               onVehiclesUpdated={fetchVehiclesAndMaster}
+              quickBookTrigger={calendarQuickBook}
               onBookingCreated={async () => {
                 await Promise.all([fetchCalendar(), fetchBookings(), fetchStats()]);
               }}
             />
 
-            {/* Calendar Vehicle Filter Bar */}
-            <div className="bg-[#0e1525] p-4 rounded-2xl border border-slate-800/90 flex flex-wrap justify-between items-center gap-3">
-              <div className="flex items-center gap-3 w-full sm:w-auto">
-                <span className="text-xs font-bold text-slate-300 shrink-0">Filter Calendar:</span>
-                <select
-                  value={selectedVehicleId}
-                  onChange={(e) => setSelectedVehicleId(e.target.value)}
-                  className="flex-1 sm:flex-none bg-slate-900 border border-slate-700 text-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-blue-500"
-                >
-                  <option value="">All Vehicles ({vehicles.length})</option>
-                  {vehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name} {v.plateNumber ? `(${v.plateNumber})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <span className="text-[11px] text-slate-400">
-                Click any date on the calendar below to see full unit breakdown.
-              </span>
-            </div>
-
-            <InteractiveCalendar
+            <AdminFleetCalendar
               events={calendarEvents}
               vehicles={vehicles}
               selectedVehicleId={selectedVehicleId}
-              readOnly={true}
+              onSelectVehicleId={setSelectedVehicleId}
+              onQuickBook={(vehicleId, date) =>
+                setCalendarQuickBook({ vehicleId, date, key: Date.now() })
+              }
+              onOpenBookingById={(bookingId) => setActionModalBookingId(bookingId)}
             />
           </div>
         )}

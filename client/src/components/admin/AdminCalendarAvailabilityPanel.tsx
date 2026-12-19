@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { format, addDays, nextSaturday } from 'date-fns';
 import {
   Calendar,
@@ -25,6 +25,7 @@ interface AdminCalendarAvailabilityPanelProps {
   onBookingCreated: () => Promise<void> | void;
   onVehiclesUpdated?: () => Promise<void> | void;
   onOpenBlockModal: () => void;
+  quickBookTrigger?: { vehicleId: string; date: Date; key: number } | null;
 }
 
 const toLocalInput = (d: Date) => format(d, "yyyy-MM-dd'T'HH:mm");
@@ -36,6 +37,7 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
   onBookingCreated,
   onVehiclesUpdated,
   onOpenBlockModal,
+  quickBookTrigger,
 }) => {
   const defaultStart = useMemo(() => {
     const d = new Date();
@@ -196,15 +198,27 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
     setCheckEnd(toLocalInput(e));
   };
 
-  const openManualModal = (prefillVehicleId?: string) => {
+  const openManualModal = (prefillVehicleId?: string, prefillStart?: Date) => {
     const firstAvail = fleetAvailability.find((x) => x.isAvailable)?.vehicle.id || vehicles[0]?.id || '';
     const defaultDest =
       destinations.find((d) => d.slug === 'naga-city')?.id || destinations[0]?.id || '';
 
+    let startStr = checkStart;
+    let endStr = checkEnd;
+    if (prefillStart) {
+      const s = new Date(prefillStart);
+      s.setHours(9, 0, 0, 0);
+      const e = addDays(s, 1);
+      startStr = toLocalInput(s);
+      endStr = toLocalInput(e);
+      setCheckStart(startStr);
+      setCheckEnd(endStr);
+    }
+
     setForm({
       vehicleId: prefillVehicleId || firstAvail,
-      pickupAt: checkStart,
-      returnAt: checkEnd,
+      pickupAt: startStr,
+      returnAt: endStr,
       customerName: '',
       customerPhone: '',
       customerEmail: '',
@@ -218,6 +232,12 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
     setFormError(null);
     setManualModalOpen(true);
   };
+
+  useEffect(() => {
+    if (quickBookTrigger) {
+      openManualModal(quickBookTrigger.vehicleId, quickBookTrigger.date);
+    }
+  }, [quickBookTrigger?.key]);
 
   const handleSubmitManualBooking = async (e: React.FormEvent) => {
     e.preventDefault();
