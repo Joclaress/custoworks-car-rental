@@ -118,17 +118,48 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
       .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
   };
 
+  const getReturnUrgency = (ev: AdminCalendarEvent): 'OVERDUE' | 'DUE_SOON' | 'RETURNING_TODAY' | null => {
+    if (isMaintenanceEvent(ev)) return null;
+    const now = new Date();
+    const endDt = new Date(ev.end);
+    if (Number.isNaN(endDt.getTime())) return null;
+    const msLeft = endDt.getTime() - now.getTime();
+    if (isOngoingEvent(ev) && msLeft <= 0) return 'OVERDUE';
+    if (msLeft > 0 && msLeft <= 4 * 3_600_000) return 'DUE_SOON';
+    if (isToday(endDt)) return 'RETURNING_TODAY';
+    return null;
+  };
+
   const getTurnoverTimeLabel = (ev: AdminCalendarEvent, day: Date) => {
     if (isMaintenanceEvent(ev)) return 'Maint';
     const startDt = new Date(ev.start);
     const endDt = new Date(ev.end);
+    if (Number.isNaN(startDt.getTime()) || Number.isNaN(endDt.getTime())) return null;
     const startsToday = isSameDay(startDt, day);
     const endsToday = isSameDay(endDt, day);
+    const ongoing = isOngoingEvent(ev);
+
+    if (isToday(day) && ongoing && endDt.getTime() <= Date.now()) {
+      return `⚠ Overdue · ${format(endDt, 'h:mm a')}`;
+    }
     if (startsToday && endsToday) return `${format(startDt, 'h:mm a')}–${format(endDt, 'h:mm a')}`;
-    if (endsToday) return `Ret ${format(endDt, 'h:mm a')}`;
-    if (startsToday) return `Pick ${format(startDt, 'h:mm a')}`;
-    return null;
+    if (endsToday) return `↩ Ret ${format(endDt, 'h:mm a')}`;
+    if (startsToday) return `${ongoing ? 'Out' : 'Pick'} ${format(startDt, 'h:mm a')}`;
+    return `↩ ${format(endDt, 'MMM d, h:mm a')}`;
   };
+
+  // All bookings returning today or currently overdue (for the top quick alert bar)
+  const returningSoonAlerts = useMemo(() => {
+    return activeEvents
+      .filter((ev) => !isMaintenanceEvent(ev))
+      .map((ev) => {
+        const urgency = getReturnUrgency(ev);
+        const vehicle = visibleVehicles.find((v) => v.id === getEventVehicleId(ev));
+        return { ev, urgency, vehicle };
+      })
+      .filter((item) => item.urgency !== null && item.vehicle)
+      .sort((a, b) => new Date(a.ev.end).getTime() - new Date(b.ev.end).getTime());
+  }, [activeEvents, visibleVehicles]);
 
   const isOngoingEvent = (ev: AdminCalendarEvent) =>
     ev.extendedProps?.status === 'ONGOING' ||
@@ -410,6 +441,41 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
           )}
         </div>
       </div>
+
+      {/* RETURNING TODAY / OVERDUE QUICK ALERT BANNER */}
+      {returningSoonAlerts.length > 0 && (
+        <div className="px-3.5 sm:px-5 py-2.5 bg-amber-500/10 border-b border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-amber-200 shrink-0">
+            <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>
+              Returning Today / Due ({returningSoonAlerts.length}):
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {returningSoonAlerts.map(({ ev, urgency, vehicle }, idx) => (
+              <button
+                key={`${ev.id || idx}`}
+                type="button"
+                onClick={() => openBookingFromEvent(ev)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors ${
+                  urgency === 'OVERDUE'
+                    ? 'bg-rose-600/30 hover:bg-rose-600/45 border-rose-400/60 text-rose-100'
+                    : urgency === 'DUE_SOON'
+                    ? 'bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/60 text-amber-100'
+                    : 'bg-slate-900/90 hover:bg-slate-800 border-amber-500/35 text-amber-200'
+                }`}
+              >
+                <span>
+                  {urgency === 'OVERDUE' ? '⚠ Overdue' : urgency === 'DUE_SOON' ? '⏰ Due Soon' : '↩'}
+                </span>
+                <span className="text-white">{vehicle?.name}</span>
+                <span className="opacity-80">({ev.extendedProps?.customerName || 'Client'})</span>
+                <span className="font-mono text-amber-300">{format(new Date(ev.end), 'h:mm a')}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ================================================================= */}
       {/* VIEW 1 & 2: FLEET TIMELINE GRID (MOBILE+DESKTOP) & DAY LIST VIEW  */}
@@ -759,6 +825,9 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                                     const tone = getEventTone(ev);
                                     const label = getEventLabel(ev);
                                     const timeHint = getTurnoverTimeLabel(ev, day);
+                                    const isReturnDay = !isMaintenanceEvent(ev) && isSameDay(new Date(ev.end), day);
+                                    const isOverdueToday =
+                                      isToday(day) && isOngoingEvent(ev) && new Date(ev.end).getTime() <= Date.now();
                                     return (
                                       <button
                                         key={`${ev.id || ev.extendedProps?.reference || evIdx}`}
@@ -772,20 +841,24 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                                           'MMM d h:mm a'
                                         )})`}
                                         className={`w-full rounded-xl border px-2 ${
-                                          isTurnover ? 'py-1' : 'py-2'
-                                        } text-left transition-all flex flex-col gap-0.5 ${tone.bar}`}
+                                          isTurnover ? 'py-1' : 'py-1.5'
+                                        } text-left transition-all flex flex-col gap-0.5 ${tone.bar} ${
+                                          isOverdueToday
+                                            ? 'ring-2 ring-amber-400'
+                                            : isReturnDay
+                                            ? 'ring-1 ring-amber-300/60'
+                                            : ''
+                                        }`}
                                       >
                                         <span className="text-[11px] font-extrabold truncate leading-tight">
                                           {label}
                                         </span>
-                                        <span className="text-[9px] font-semibold opacity-90 truncate">
-                                          {isTurnover && timeHint
-                                            ? timeHint
-                                            : `${tone.badge}${
-                                                ev.extendedProps?.reference
-                                                  ? ` · ${ev.extendedProps.reference.slice(-5)}`
-                                                  : ''
-                                              }`}
+                                        <span
+                                          className={`text-[9px] font-bold truncate ${
+                                            isOverdueToday || isReturnDay ? 'text-amber-200' : 'opacity-90'
+                                          }`}
+                                        >
+                                          {timeHint || tone.badge}
                                         </span>
                                       </button>
                                     );
@@ -917,22 +990,25 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                       )}
                     </div>
 
-                    {/* Desktop: Show up to 3 crisp booking/on-road pills (including back-to-back turnovers) */}
+                    {/* Desktop: Show up to 3 crisp booking/on-road pills WITH TIME */}
                     <div className="hidden sm:flex flex-col gap-1 w-full mt-1">
-                      {summary.allDayBookings.slice(0, 3).map(({ key, vehicle, kind, event }) => (
-                        <div
-                          key={key}
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded border truncate ${
-                            kind === 'ONGOING'
-                              ? 'bg-purple-500/25 border-purple-400/40 text-purple-200'
-                              : 'bg-rose-500/20 border-rose-500/30 text-rose-200'
-                          }`}
-                        >
-                          {kind === 'ONGOING' ? '● ' : ''}
-                          {event?.extendedProps?.customerName || (kind === 'ONGOING' ? 'On Road' : 'Booked')} ·{' '}
-                          {vehicle.model || vehicle.name}
-                        </div>
-                      ))}
+                      {summary.allDayBookings.slice(0, 3).map(({ key, vehicle, kind, event }) => {
+                        const tLabel = getTurnoverTimeLabel(event, day);
+                        return (
+                          <div
+                            key={key}
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded border truncate ${
+                              kind === 'ONGOING'
+                                ? 'bg-purple-500/25 border-purple-400/40 text-purple-200'
+                                : 'bg-rose-500/20 border-rose-500/30 text-rose-200'
+                            }`}
+                          >
+                            {kind === 'ONGOING' ? '● ' : ''}
+                            {event?.extendedProps?.customerName || (kind === 'ONGOING' ? 'On Road' : 'Booked')}
+                            {tLabel ? ` · ${tLabel}` : ` · ${vehicle.model || vehicle.name}`}
+                          </div>
+                        );
+                      })}
                       {summary.allDayBookings.length === 0 && summary.maintenance.length > 0 && (
                         <div className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-200 truncate">
                           {summary.maintenance.length} Maintenance
