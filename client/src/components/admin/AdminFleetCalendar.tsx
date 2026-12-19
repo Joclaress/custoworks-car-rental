@@ -78,6 +78,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
   const [timelineDaysCount, setTimelineDaysCount] = useState<7 | 14>(7);
   const [currentMonth, setCurrentMonth] = useState<Date>(() => startOfMonth(new Date()));
   const [selectedDay, setSelectedDay] = useState<Date>(() => startOfDay(new Date()));
+  const [mobileDayFilter, setMobileDayFilter] = useState<'ALL' | 'AVAILABLE' | 'BOOKED'>('ALL');
 
   const visibleVehicles = useMemo(() => {
     if (selectedVehicleId) {
@@ -381,8 +382,160 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
           {visibleVehicles.length === 0 ? (
             <div className="p-10 text-center text-slate-400 text-xs">No vehicles found.</div>
           ) : (
-            <div className="overflow-x-auto admin-scroll">
-              <table className="w-full border-collapse min-w-[740px]">
+            <>
+              {/* MOBILE-FIRST DAY STRIP + FULL-WIDTH UNIT CARDS (ZERO AWKWARD HORIZONTAL TABLE SCROLL) */}
+              <div className="md:hidden p-3.5 space-y-3.5">
+                {/* Swipeable Day Selector Strip */}
+                <div className="flex items-center gap-1.5 overflow-x-auto admin-scroll pb-1">
+                  {timelineDays.map((day) => {
+                    const today = isToday(day);
+                    const isSel = isSameDay(day, selectedDay);
+                    const summary = getDaySummary(day);
+                    return (
+                      <button
+                        key={day.toISOString()}
+                        type="button"
+                        onClick={() => setSelectedDay(day)}
+                        className={`shrink-0 min-w-[66px] rounded-xl border px-2 py-2 flex flex-col items-center gap-0.5 transition-all ${
+                          isSel
+                            ? 'bg-blue-600 border-blue-400 text-white shadow-md shadow-blue-600/25'
+                            : today
+                            ? 'bg-blue-500/15 border-blue-500/40 text-blue-200'
+                            : 'bg-slate-900 border-slate-800 text-slate-300'
+                        }`}
+                      >
+                        <span className="text-[10px] font-bold uppercase opacity-85">
+                          {today ? 'Today' : format(day, 'EEE')}
+                        </span>
+                        <span className="text-sm font-black leading-none">{format(day, 'd')}</span>
+                        <span
+                          className={`text-[9px] font-extrabold px-1.5 py-0.2 rounded-full mt-0.5 ${
+                            isSel
+                              ? 'bg-white/20 text-white'
+                              : summary.available.length > 0
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-rose-500/20 text-rose-300'
+                          }`}
+                        >
+                          {summary.available.length}/{summary.total}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Day Header + Filter Pills */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <p className="text-xs font-extrabold text-white">
+                    {format(selectedDay, 'EEEE, MMM d')}
+                  </p>
+                  <div className="inline-flex items-center gap-1 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setMobileDayFilter('ALL')}
+                      className={`px-2.5 py-1 rounded-lg border ${
+                        mobileDayFilter === 'ALL'
+                          ? 'bg-blue-600 text-white border-blue-500'
+                          : 'bg-slate-900 text-slate-300 border-slate-800'
+                      }`}
+                    >
+                      All ({selectedDaySummary.total})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMobileDayFilter('AVAILABLE')}
+                      className={`px-2.5 py-1 rounded-lg border ${
+                        mobileDayFilter === 'AVAILABLE'
+                          ? 'bg-emerald-600 text-white border-emerald-500'
+                          : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+                      }`}
+                    >
+                      Free ({selectedDaySummary.available.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMobileDayFilter('BOOKED')}
+                      className={`px-2.5 py-1 rounded-lg border ${
+                        mobileDayFilter === 'BOOKED'
+                          ? 'bg-rose-600 text-white border-rose-500'
+                          : 'bg-rose-500/10 text-rose-300 border-rose-500/25'
+                      }`}
+                    >
+                      Busy ({selectedDaySummary.booked.length + selectedDaySummary.maintenance.length})
+                    </button>
+                  </div>
+                </div>
+
+                {/* Full-Width Mobile Unit Cards for Selected Day */}
+                <div className="space-y-2">
+                  {selectedDaySummary.unitStatuses
+                    .filter((u) => {
+                      if (mobileDayFilter === 'AVAILABLE') return u.kind === 'AVAILABLE';
+                      if (mobileDayFilter === 'BOOKED') return u.kind !== 'AVAILABLE';
+                      return true;
+                    })
+                    .map(({ vehicle, kind, event }) => {
+                      const isPast = isBefore(selectedDay, startOfDay(new Date()));
+                      return (
+                        <div
+                          key={vehicle.id}
+                          className={`rounded-xl border p-3 flex items-center justify-between gap-3 ${
+                            kind === 'AVAILABLE'
+                              ? 'bg-emerald-500/[0.06] border-emerald-500/25'
+                              : kind === 'MAINTENANCE'
+                              ? 'bg-amber-500/[0.08] border-amber-500/30'
+                              : 'bg-rose-500/[0.08] border-rose-500/30'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-extrabold text-white truncate">{vehicle.name}</p>
+                            <p className="text-[10px] font-mono text-slate-400">
+                              {vehicle.plateNumber || 'No Plate'} · {vehicle.transmission}
+                            </p>
+                            {kind === 'BOOKED' && event && (
+                              <p className="text-[11px] font-bold text-rose-200 mt-1 truncate">
+                                {event.extendedProps?.customerName || 'Booked'}
+                                {event.extendedProps?.reference ? ` · #${event.extendedProps.reference}` : ''}
+                              </p>
+                            )}
+                            {kind === 'MAINTENANCE' && (
+                              <p className="text-[11px] font-semibold text-amber-200 mt-1 truncate">
+                                {event?.extendedProps?.reason || 'Maintenance'}
+                              </p>
+                            )}
+                          </div>
+
+                          {kind === 'AVAILABLE' ? (
+                            <button
+                              type="button"
+                              disabled={isPast}
+                              onClick={() => !isPast && onQuickBook && onQuickBook(vehicle.id, selectedDay)}
+                              className="shrink-0 inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-extrabold text-xs px-3.5 py-2 rounded-xl"
+                            >
+                              <Plus className="w-3.5 h-3.5" /> Book
+                            </button>
+                          ) : kind === 'BOOKED' && event ? (
+                            <button
+                              type="button"
+                              onClick={() => openBookingFromEvent(event)}
+                              className="shrink-0 bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-bold text-[11px] px-3 py-2 rounded-xl"
+                            >
+                              View
+                            </button>
+                          ) : (
+                            <span className="shrink-0 text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                              Maint
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+
+              {/* DESKTOP GANTT MATRIX TABLE */}
+              <div className="hidden md:block overflow-x-auto admin-scroll">
+                <table className="w-full border-collapse min-w-[740px]">
                 <thead>
                   <tr className="bg-[#0b1220] border-b border-slate-800">
                     <th className="sticky left-0 z-20 bg-[#0b1220] text-left px-4 py-3 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 border-r border-slate-800 w-[210px] min-w-[190px]">
@@ -552,7 +705,8 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                   })}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </div>
       )}

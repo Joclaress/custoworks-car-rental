@@ -18,6 +18,7 @@ import {
 } from '../components/admin/AdminGuideDrawer';
 import { AdminCalendarAvailabilityPanel } from '../components/admin/AdminCalendarAvailabilityPanel';
 import { AdminFleetCalendar } from '../components/admin/AdminFleetCalendar';
+import { AdminEditVehicleModal } from '../components/admin/AdminEditVehicleModal';
 import { BookingActionModal } from '../components/admin/BookingActionModal';
 import { AdminBookingPipeline } from '../components/admin/AdminBookingPipeline';
 import { formatPeso, formatDate } from '../lib/utils';
@@ -130,6 +131,8 @@ export const AdminDashboardPage: React.FC = () => {
 
   // Add Vehicle Modal
   const [addVehicleModalOpen, setAddVehicleModalOpen] = useState(false);
+  const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
+  const [fleetModelFilter, setFleetModelFilter] = useState<string>('ALL');
   const [newVehicleName, setNewVehicleName] = useState('');
   const [newVehicleCategory, setNewVehicleCategory] = useState<'SEDAN' | 'SUV_MPV' | 'VAN'>('SEDAN');
   const [newVehicleMake, setNewVehicleMake] = useState('Toyota');
@@ -1914,25 +1917,60 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* TAB 4: VEHICLE FLEET MANAGEMENT */}
         {activeTab === 'VEHICLES' && (
-          <div className="space-y-6 animate-fadeIn">
-            <div className="flex flex-wrap justify-between items-center bg-[#0e1525] p-5 rounded-2xl border border-slate-800/90 gap-4">
+          <div className="space-y-5 animate-fadeIn">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-[#0e1525] p-4 sm:p-5 rounded-2xl border border-slate-800/90 gap-3">
               <div>
                 <h3 className="font-bold text-base text-white">Vehicle Fleet Inventory</h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  {vehicles.length} total unit{vehicles.length === 1 ? '' : 's'} registered • manage seating, transmission, plates, and visibility.
+                  {vehicles.length} total unit{vehicles.length === 1 ? '' : 's'} registered · tap Edit Unit to update plate, photo, status, or specs.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setAddVehicleModalOpen(true)}
-                className="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm shadow-blue-600/25 flex items-center gap-1.5 transition-all"
+                className="w-full sm:w-auto justify-center bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm shadow-blue-600/25 flex items-center gap-1.5 transition-all shrink-0"
               >
                 <Plus className="w-4 h-4" /> Add New Vehicle
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {vehicles.map((v) => (
+            {/* Mobile-Friendly Model Filter Strip */}
+            <div className="flex items-center gap-2 overflow-x-auto admin-scroll pb-1">
+              <button
+                type="button"
+                onClick={() => setFleetModelFilter('ALL')}
+                className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                  fleetModelFilter === 'ALL'
+                    ? 'bg-blue-600 text-white border-blue-500'
+                    : 'bg-[#0e1525] text-slate-300 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                All Units ({vehicles.length})
+              </button>
+              {Array.from(new Set(vehicles.map((v) => v.model || v.name))).map((modelName) => {
+                const count = vehicles.filter((v) => (v.model || v.name) === modelName).length;
+                const active = fleetModelFilter === modelName;
+                return (
+                  <button
+                    key={modelName}
+                    type="button"
+                    onClick={() => setFleetModelFilter(modelName)}
+                    className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                      active
+                        ? 'bg-blue-600 text-white border-blue-500'
+                        : 'bg-[#0e1525] text-slate-300 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    {modelName} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+              {vehicles
+                .filter((v) => fleetModelFilter === 'ALL' || (v.model || v.name) === fleetModelFilter)
+                .map((v) => (
                 <div
                   key={v.id}
                   className="group bg-[#0e1525] rounded-2xl border border-slate-800/90 overflow-hidden hover:border-slate-700 transition-all flex flex-col"
@@ -1949,14 +1987,18 @@ export const AdminDashboardPage: React.FC = () => {
                     </span>
                     <span
                       className={`absolute top-3 right-3 text-[10px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-sm ${
-                        v.isPublished
+                        v.status === 'MAINTENANCE'
+                          ? 'bg-amber-500/20 text-amber-300 border-amber-400/30'
+                          : v.isPublished
                           ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
                           : vehicles.some((other) => other.id !== v.id && other.isPublished && other.model === v.model)
                           ? 'bg-indigo-500/20 text-indigo-300 border-indigo-400/30'
                           : 'bg-rose-500/20 text-rose-300 border-rose-400/30'
                       }`}
                     >
-                      {v.isPublished
+                      {v.status === 'MAINTENANCE'
+                        ? 'Maintenance'
+                        : v.isPublished
                         ? 'Published'
                         : vehicles.some((other) => other.id !== v.id && other.isPublished && other.model === v.model)
                         ? 'Fleet Unit (Auto-Pool)'
@@ -1967,20 +2009,27 @@ export const AdminDashboardPage: React.FC = () => {
                     </span>
                   </div>
 
-                  <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
                     <div>
-                      <h4 className="font-bold text-base text-white tracking-tight">{v.name}</h4>
+                      <h4 className="font-bold text-sm sm:text-base text-white tracking-tight">{v.name}</h4>
                       <p className="text-xs text-slate-400 mt-1">
-                        {v.transmission === 'AT' ? 'Automatic' : 'Manual'} · {v.seats} Seats · {v.fuelType}
+                        {v.transmission === 'AT' ? 'Automatic' : 'Manual'} · {v.seats} Seats · {v.fuelType || 'Gasoline'} · {v.year || 2025}
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-slate-800/80 text-xs">
-                      <span className="text-slate-500 font-medium">{v.year || 2025} Model</span>
+                    <div className="flex items-center gap-2 pt-3 border-t border-slate-800/80 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setEditingVehicle(v)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 hover:text-white border border-blue-500/30 rounded-xl text-xs font-bold transition-colors"
+                      >
+                        <Settings className="w-3.5 h-3.5" />
+                        <span>Edit Unit</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteVehicle(v)}
-                        className="px-2.5 py-1.5 text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                        className="px-3 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 border border-rose-500/25 rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1"
                         title={`Delete unit ${v.name}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -2968,6 +3017,15 @@ export const AdminDashboardPage: React.FC = () => {
         onOpenRelease={openReleaseModal}
         onOpenComplete={openCompleteModal}
         onOpenDispatchGc={(b) => setDispatchBookingModal(b)}
+      />
+
+      {/* Edit Vehicle Unit Modal */}
+      <AdminEditVehicleModal
+        vehicle={editingVehicle}
+        onClose={() => setEditingVehicle(null)}
+        onSaved={async () => {
+          await Promise.all([fetchVehiclesAndMaster(), fetchCalendar()]);
+        }}
       />
 
   {/* View Receipt Proof Modal / Lightbox */}
