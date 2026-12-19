@@ -66,31 +66,14 @@
   background: rgba(148, 163, 184, 0.4);
 }
 
-.admin-console input:not([type='checkbox']):not([type='radio']):not([type='file']),
-.admin-console select,
-.admin-console textarea {
-  color: #f8fafc;
-}
-
-.admin-console option {
-  background-color: #0f172a;
-  color: #f8fafc;
-}
-
-@supports (padding-bottom: env(safe-area-inset-bottom)) {
-  .safe-area-pb {
-    padding-bottom: calc(0.625rem + env(safe-area-inset-bottom));
-  }
-}
-
-/* Ensure inputs, selects, and textareas on white or light backgrounds always have dark text */
+/* Default inputs, selects, and textareas on light pages have crisp dark text */
 input:not([type='checkbox']):not([type='radio']):not([type='file']),
 select,
 textarea {
   color: #0f172a;
 }
 
-/* Inputs on dark backgrounds (and inside Admin Console) keep bright crisp text */
+/* All Admin Console and dark-surface inputs use crisp pure white text + dark date/time pickers */
 .admin-console input:not([type='checkbox']):not([type='radio']):not([type='file']),
 .admin-console select,
 .admin-console textarea,
@@ -105,41 +88,91 @@ textarea {
 .bg-slate-950 textarea,
 .bg-slate-900 textarea,
 .bg-slate-850 textarea,
-.bg-slate-800 textarea {
-  color: #f8fafc !important;
+.bg-slate-800 textarea,
+input.bg-slate-950,
+input.bg-slate-900,
+input.bg-slate-800,
+select.bg-slate-950,
+select.bg-slate-900,
+select.bg-slate-800,
+textarea.bg-slate-950,
+textarea.bg-slate-900,
+textarea.bg-slate-800 {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff;
+  color-scheme: dark;
 }
 
 .admin-console input::placeholder,
-.admin-console textarea::placeholder {
+.admin-console textarea::placeholder,
+.bg-slate-950 input::placeholder,
+.bg-slate-900 input::placeholder,
+.bg-slate-800 input::placeholder,
+.bg-slate-950 textarea::placeholder,
+.bg-slate-900 textarea::placeholder,
+.bg-slate-800 textarea::placeholder {
   color: #94a3b8 !important;
+  -webkit-text-fill-color: #94a3b8 !important;
+  opacity: 1;
 }
 
-/* When inside any white or light container/modal (excluding body itself), inputs MUST have high-contrast dark text */
-div.bg-white input:not([type='checkbox']):not([type='radio']):not([type='file']),
-div.bg-white select,
-div.bg-white textarea,
-form.bg-white input:not([type='checkbox']):not([type='radio']):not([type='file']),
-form.bg-white select,
-form.bg-white textarea,
-section.bg-white input:not([type='checkbox']):not([type='radio']):not([type='file']),
-section.bg-white select,
-section.bg-white textarea,
-div.bg-slate-50 input:not([type='checkbox']):not([type='radio']):not([type='file']),
-div.bg-slate-50 select,
-div.bg-slate-50 textarea,
-div.bg-slate-100 input:not([type='checkbox']):not([type='radio']):not([type='file']),
-div.bg-slate-100 select,
-div.bg-slate-100 textarea {
+.admin-console input::-webkit-calendar-picker-indicator,
+.bg-slate-950 input::-webkit-calendar-picker-indicator,
+.bg-slate-900 input::-webkit-calendar-picker-indicator,
+.bg-slate-800 input::-webkit-calendar-picker-indicator,
+input.bg-slate-950::-webkit-calendar-picker-indicator,
+input.bg-slate-900::-webkit-calendar-picker-indicator,
+input.bg-slate-800::-webkit-calendar-picker-indicator {
+  opacity: 0.9;
+  cursor: pointer;
+}
+
+.admin-console option,
+.bg-slate-950 option,
+.bg-slate-900 option,
+.bg-slate-800 option {
+  background-color: #0f172a;
+  color: #ffffff;
+}
+
+/* Preserve dark text ONLY inside explicit white cards/modals (never matched by App's root bg-slate-50 wrapper) */
+.bg-white input:not([type='checkbox']):not([type='radio']):not([type='file']):not(.bg-slate-900):not(.bg-slate-950):not(.bg-slate-800):not(.text-white),
+.bg-white select:not(.bg-slate-900):not(.bg-slate-950):not(.bg-slate-800):not(.text-white),
+.bg-white textarea:not(.bg-slate-900):not(.bg-slate-950):not(.bg-slate-800):not(.text-white),
+input.bg-white:not([type='checkbox']):not([type='radio']):not([type='file']),
+select.bg-white,
+textarea.bg-white,
+input.bg-slate-50:not([type='checkbox']):not([type='radio']):not([type='file']),
+select.bg-slate-50,
+textarea.bg-slate-50 {
   color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+  caret-color: #0f172a;
+  color-scheme: light;
 }
 
-div.bg-white input::placeholder,
-div.bg-white textarea::placeholder,
-div.bg-slate-50 input::placeholder,
-div.bg-slate-50 textarea::placeholder,
-div.bg-slate-100 input::placeholder,
-div.bg-slate-100 textarea::placeholder {
+.bg-white input::placeholder,
+.bg-white textarea::placeholder,
+input.bg-white::placeholder,
+textarea.bg-white::placeholder,
+input.bg-slate-50::placeholder,
+textarea.bg-slate-50::placeholder {
   color: #64748b !important;
+  -webkit-text-fill-color: #64748b !important;
+}
+
+.bg-white input::-webkit-calendar-picker-indicator,
+input.bg-white::-webkit-calendar-picker-indicator,
+input.bg-slate-50::-webkit-calendar-picker-indicator {
+  filter: none;
+  opacity: 0.75;
+}
+
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .safe-area-pb {
+    padding-bottom: calc(0.625rem + env(safe-area-inset-bottom));
+  }
 }
 
 
