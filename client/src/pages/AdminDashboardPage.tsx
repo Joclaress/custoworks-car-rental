@@ -1887,6 +1887,7 @@ export const AdminDashboardPage: React.FC = () => {
               destinations={destinations}
               calendarEvents={calendarEvents}
               onOpenBlockModal={() => setBlockModalOpen(true)}
+              onVehiclesUpdated={fetchVehiclesAndMaster}
               onBookingCreated={async () => {
                 await Promise.all([fetchCalendar(), fetchBookings(), fetchStats()]);
               }}
@@ -1962,10 +1963,16 @@ export const AdminDashboardPage: React.FC = () => {
                       className={`absolute top-3 right-3 text-[10px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-sm ${
                         v.isPublished
                           ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                          : vehicles.some((other) => other.id !== v.id && other.isPublished && other.model === v.model)
+                          ? 'bg-indigo-500/20 text-indigo-300 border-indigo-400/30'
                           : 'bg-rose-500/20 text-rose-300 border-rose-400/30'
                       }`}
                     >
-                      {v.isPublished ? 'Published' : 'Hidden'}
+                      {v.isPublished
+                        ? 'Published'
+                        : vehicles.some((other) => other.id !== v.id && other.isPublished && other.model === v.model)
+                        ? 'Fleet Unit (Auto-Pool)'
+                        : 'Hidden'}
                     </span>
                     <span className="absolute bottom-3 left-3 text-[11px] font-mono font-semibold text-white/90 bg-slate-950/60 px-2 py-0.5 rounded-md backdrop-blur-sm">
                       {v.plateNumber || 'Plate Unassigned'}

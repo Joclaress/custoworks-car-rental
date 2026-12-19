@@ -79,7 +79,6 @@ export async function lockAndAssertAvailable(
           model: vehicle.model,
           deletedAt: null,
           status: 'AVAILABLE',
-          isPublished: true,
           id: { not: p.vehicleId },
         },
       });
@@ -144,6 +143,31 @@ export async function isAvailable(vehicleId: string, pickupAt: Date, returnAt: D
     }),
   ]);
   return !clash && !block;
+}
+
+/** Checks if a vehicle OR any active sibling unit of the same model is free for the requested window. */
+export async function isModelAvailable(
+  vehicleId: string,
+  model: string | null | undefined,
+  pickupAt: Date,
+  returnAt: Date,
+  excludeBookingId?: string
+) {
+  if (await isAvailable(vehicleId, pickupAt, returnAt, excludeBookingId)) return true;
+  if (!model) return false;
+  const siblings = await prisma.vehicle.findMany({
+    where: {
+      model,
+      deletedAt: null,
+      status: 'AVAILABLE',
+      id: { not: vehicleId },
+    },
+    select: { id: true },
+  });
+  for (const sib of siblings) {
+    if (await isAvailable(sib.id, pickupAt, returnAt, excludeBookingId)) return true;
+  }
+  return false;
 }
 
 /** Busy periods for the public availability calendar (no personal data). */

@@ -210,36 +210,48 @@ export async function updateVehicleRateMatrix(req: Request, res: Response) {
   const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId } });
   if (!vehicle) throw AppError.notFound('Vehicle not found');
 
+  // Sync rate changes to all active sibling units of the same model so multi-unit fleets stay consistent
+  const targetVehicleIds = vehicle.model
+    ? (
+        await prisma.vehicle.findMany({
+          where: { model: vehicle.model, deletedAt: null },
+          select: { id: true },
+        })
+      ).map((v) => v.id)
+    : [vehicleId];
+
   const results = await prisma.$transaction(async (tx) => {
     const updatedRates = [];
-    for (const r of data.rates) {
-      const rate = await tx.vehicleRate.upsert({
-        where: {
-          vehicleId_destinationId_rentalType_duration: {
-            vehicleId,
+    for (const targetId of targetVehicleIds) {
+      for (const r of data.rates) {
+        const rate = await tx.vehicleRate.upsert({
+          where: {
+            vehicleId_destinationId_rentalType_duration: {
+              vehicleId: targetId,
+              destinationId: r.destinationId,
+              rentalType: r.rentalType,
+              duration: r.duration,
+            },
+          },
+          create: {
+            vehicleId: targetId,
             destinationId: r.destinationId,
             rentalType: r.rentalType,
             duration: r.duration,
+            pricingUnit: r.pricingUnit,
+            amount: r.amount !== null && r.amount !== undefined ? r.amount : null,
+            isPublished: r.isPublished,
+            notes: r.notes,
           },
-        },
-        create: {
-          vehicleId,
-          destinationId: r.destinationId,
-          rentalType: r.rentalType,
-          duration: r.duration,
-          pricingUnit: r.pricingUnit,
-          amount: r.amount !== null && r.amount !== undefined ? r.amount : null,
-          isPublished: r.isPublished,
-          notes: r.notes,
-        },
-        update: {
-          amount: r.amount !== null && r.amount !== undefined ? r.amount : null,
-          isPublished: r.isPublished,
-          pricingUnit: r.pricingUnit,
-          notes: r.notes,
-        },
-      });
-      updatedRates.push(rate);
+          update: {
+            amount: r.amount !== null && r.amount !== undefined ? r.amount : null,
+            isPublished: r.isPublished,
+            pricingUnit: r.pricingUnit,
+            notes: r.notes,
+          },
+        });
+        if (targetId === vehicleId) updatedRates.push(rate);
+      }
     }
     return updatedRates;
   });

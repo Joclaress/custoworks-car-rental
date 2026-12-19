@@ -12,6 +12,7 @@ vehicleRoutes.get('/slug/:slug', c.getVehicleBySlug);
 // Staff / Admin routes
 vehicleRoutes.get('/admin', authenticate, requireStaff, c.adminListVehicles);
 vehicleRoutes.post('/', authenticate, requireStaff, c.createVehicle);
+vehicleRoutes.post('/:id/clone-units', authenticate, requireStaff, c.cloneVehicleUnits);
 vehicleRoutes.patch('/:id', authenticate, requireStaff, c.updateVehicle);
 vehicleRoutes.delete('/:id', authenticate, requireStaff, c.deleteVehicle);
 

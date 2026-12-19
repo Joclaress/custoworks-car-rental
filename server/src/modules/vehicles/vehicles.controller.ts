@@ -4,7 +4,7 @@ import { AppError } from '../../lib/errors';
 import { parse } from '../../middleware/error';
 import { paginate, slugify } from '../../lib/utils';
 import { startingRates } from '../../services/pricing.service';
-import { isAvailable, vehicleSchedule } from '../../services/availability.service';
+import { isModelAvailable, vehicleSchedule } from '../../services/availability.service';
 import { saveFile, deleteFile } from '../../services/storage.service';
 import { env } from '../../config/env';
 import { getCached, setCached, invalidateCache } from '../../lib/cache';
@@ -67,7 +67,7 @@ export async function listVehicles(req: Request, res: Response) {
     const to = new Date(query.availableTo!);
     const availabilityChecks = await Promise.all(
       vehicles.map(async (v) => {
-        const available = await isAvailable(v.id, from, to);
+        const available = await isModelAvailable(v.id, v.model, from, to);
         return { v, available };
       })
     );
@@ -307,4 +307,115 @@ export async function setPrimaryPhoto(req: Request, res: Response) {
 
   invalidateCache();
   res.json({ ok: true });
+}
+
+export async function cloneVehicleUnits(req: Request, res: Response) {
+  const id = String(req.params.id);
+  const rawCount = Number(req.body?.count);
+  const count = Number.isFinite(rawCount) ? Math.floor(rawCount) : 1;
+  if (count < 1 || count > 20) {
+    throw AppError.badRequest('Please enter between 1 and 20 units to add.');
+  }
+
+  const plateNumbersInput: string[] = Array.isArray(req.body?.plateNumbers)
+    ? req.body.plateNumbers.map((p: unknown) => String(p || '').trim())
+    : [];
+
+  const source = await prisma.vehicle.findFirst({
+    where: { id, deletedAt: null },
+    include: {
+      images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
+      rates: true,
+    },
+  });
+  if (!source) throw AppError.notFound('Source vehicle not found');
+
+  const modelKey = source.model || source.name;
+  const existingSiblings = await prisma.vehicle.findMany({
+    where: { model: modelKey, deletedAt: null },
+    select: { id: true, name: true, plateNumber: true },
+  });
+
+  const baseName = source.name.replace(/\s*\(Unit\s*#?\d+\)\s*$/i, '').trim();
+  const basePlate = (source.plateNumber || slugify(modelKey).slice(0, 4).toUpperCase())
+    .replace(/-U\d+$/i, '')
+    .trim();
+  const startingIndex = existingSiblings.length + 1;
+
+  const createdVehicles = await prisma.$transaction(async (tx) => {
+    const list: any[] = [];
+    for (let i = 0; i < count; i++) {
+      const unitNumber = startingIndex + i;
+      const unitName = `${baseName} (Unit #${unitNumber})`;
+      const customPlate = plateNumbersInput[i];
+      const plateNumber = customPlate || `${basePlate}-U${unitNumber}`;
+
+      let baseSlug = slugify(`${baseName}-unit-${unitNumber}`);
+      let slug = baseSlug;
+      let suffix = 1;
+      while (await tx.vehicle.findUnique({ where: { slug } })) {
+        slug = `${baseSlug}-${suffix++}`;
+      }
+
+      const cloned = await tx.vehicle.create({
+        data: {
+          name: unitName,
+          slug,
+          category: source.category,
+          make: source.make,
+          model: modelKey,
+          year: source.year,
+          transmission: source.transmission,
+          fuelType: source.fuelType,
+          seats: source.seats,
+          plateNumber,
+          color: source.color,
+          description: source.description,
+          features: source.features,
+          allowSelfDrive: source.allowSelfDrive,
+          allowWithDriver: source.allowWithDriver,
+          status: 'AVAILABLE',
+          isPublished: false, // Extra sibling unit: stays in auto-pool so public website shows 1 clean model card
+          sortOrder: source.sortOrder + unitNumber,
+        },
+      });
+
+      if (source.images.length > 0) {
+        await tx.vehicleImage.createMany({
+          data: source.images.map((img) => ({
+            vehicleId: cloned.id,
+            url: img.url,
+            storageKey: null, // Don't share storageKey so deleting a clone won't delete original file
+            isPrimary: img.isPrimary,
+            sortOrder: img.sortOrder,
+          })),
+        });
+      }
+
+      if (source.rates.length > 0) {
+        await tx.vehicleRate.createMany({
+          data: source.rates.map((r) => ({
+            vehicleId: cloned.id,
+            destinationId: r.destinationId,
+            rentalType: r.rentalType,
+            duration: r.duration,
+            pricingUnit: r.pricingUnit,
+            amount: r.amount,
+            isPublished: r.isPublished,
+            notes: r.notes,
+          })),
+        });
+      }
+
+      list.push(cloned);
+    }
+    return list;
+  });
+
+  invalidateCache();
+  res.status(201).json({
+    createdCount: createdVehicles.length,
+    totalModelUnits: existingSiblings.length + createdVehicles.length,
+    vehicles: createdVehicles,
+  });
 }

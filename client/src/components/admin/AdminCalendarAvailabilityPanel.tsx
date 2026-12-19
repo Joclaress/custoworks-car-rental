@@ -13,6 +13,7 @@ import {
   DollarSign,
   AlertCircle,
   Wrench,
+  CopyPlus,
 } from 'lucide-react';
 import { api, clearClientCache } from '../../lib/api';
 import { Destination, Vehicle } from '../../types';
@@ -22,6 +23,7 @@ interface AdminCalendarAvailabilityPanelProps {
   destinations: Destination[];
   calendarEvents: any[];
   onBookingCreated: () => Promise<void> | void;
+  onVehiclesUpdated?: () => Promise<void> | void;
   onOpenBlockModal: () => void;
 }
 
@@ -32,6 +34,7 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
   destinations,
   calendarEvents,
   onBookingCreated,
+  onVehiclesUpdated,
   onOpenBlockModal,
 }) => {
   const defaultStart = useMemo(() => {
@@ -51,6 +54,53 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+
+  // Add Extra Fleet Units (Clone Sibling Units) Modal state
+  const [cloneSourceVehicle, setCloneSourceVehicle] = useState<Vehicle | null>(null);
+  const [cloneCount, setCloneCount] = useState<number>(4);
+  const [clonePlatesText, setClonePlatesText] = useState<string>('');
+  const [cloning, setCloning] = useState<boolean>(false);
+  const [cloneError, setCloneError] = useState<string | null>(null);
+
+  const openCloneModal = (source?: Vehicle) => {
+    const target = source || vehicles.find((v) => v.isPublished !== false) || vehicles[0] || null;
+    if (!target) return;
+    const sameModelCount = vehicles.filter((v) => (v.model || v.name) === (target.model || target.name)).length;
+    setCloneSourceVehicle(target);
+    setCloneCount(sameModelCount === 1 ? 4 : 1);
+    setClonePlatesText('');
+    setCloneError(null);
+  };
+
+  const handleSubmitCloneUnits = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cloneSourceVehicle) return;
+    setCloneError(null);
+    setCloning(true);
+    try {
+      const plateNumbers = clonePlatesText
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const res = await api.post<{ createdCount: number; totalModelUnits: number }>(
+        `/vehicles/${cloneSourceVehicle.id}/clone-units`,
+        { count: cloneCount, plateNumbers }
+      );
+      clearClientCache();
+      setCloneSourceVehicle(null);
+      setSuccessBanner(
+        `Added ${res.createdCount} more ${cloneSourceVehicle.model || cloneSourceVehicle.name} unit${
+          res.createdCount === 1 ? '' : 's'
+        } (${res.totalModelUnits} total in fleet). You can now book any available unit!`
+      );
+      if (onVehiclesUpdated) await onVehiclesUpdated();
+      await onBookingCreated();
+    } catch (err: any) {
+      setCloneError(err?.message || 'Failed to add extra fleet units.');
+    } finally {
+      setCloning(false);
+    }
+  };
 
   const [form, setForm] = useState({
     vehicleId: '',
@@ -253,6 +303,14 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
             </button>
             <button
               type="button"
+              onClick={() => openCloneModal()}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 font-bold text-xs px-3.5 py-2.5 rounded-xl transition-colors"
+            >
+              <CopyPlus className="w-3.5 h-3.5 text-blue-400" />
+              <span>Add Fleet Units</span>
+            </button>
+            <button
+              type="button"
               onClick={onOpenBlockModal}
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs px-3.5 py-2.5 rounded-xl transition-colors"
             >
@@ -389,23 +447,33 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
                     <span>Book This Unit</span>
                   </button>
                 ) : (
-                  <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5 text-[11px] space-y-1">
-                    <p className="font-bold text-slate-200 truncate">
-                      {firstConflict?.extendedProps?.customerName
-                        ? `${firstConflict.extendedProps.customerName}${
-                            firstConflict.extendedProps.reference ? ` · #${firstConflict.extendedProps.reference}` : ''
-                          }`
-                        : firstConflict?.extendedProps?.reason || firstConflict?.title || 'Unit unavailable'}
-                    </p>
-                    {firstConflict?.start && firstConflict?.end && (
-                      <p className="text-slate-400 flex items-center gap-1">
-                        <Clock className="w-3 h-3 shrink-0 text-slate-500" />
-                        <span className="truncate">
-                          {format(new Date(firstConflict.start), 'MMM d, h:mm a')} →{' '}
-                          {format(new Date(firstConflict.end), 'MMM d, h:mm a')}
-                        </span>
+                  <div className="space-y-2">
+                    <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5 text-[11px] space-y-1">
+                      <p className="font-bold text-slate-200 truncate">
+                        {firstConflict?.extendedProps?.customerName
+                          ? `${firstConflict.extendedProps.customerName}${
+                              firstConflict.extendedProps.reference ? ` · #${firstConflict.extendedProps.reference}` : ''
+                            }`
+                          : firstConflict?.extendedProps?.reason || firstConflict?.title || 'Unit unavailable'}
                       </p>
-                    )}
+                      {firstConflict?.start && firstConflict?.end && (
+                        <p className="text-slate-400 flex items-center gap-1">
+                          <Clock className="w-3 h-3 shrink-0 text-slate-500" />
+                          <span className="truncate">
+                            {format(new Date(firstConflict.start), 'MMM d, h:mm a')} →{' '}
+                            {format(new Date(firstConflict.end), 'MMM d, h:mm a')}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openCloneModal(vehicle)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 bg-slate-800/90 hover:bg-blue-600/25 text-blue-300 hover:text-white border border-slate-700/80 hover:border-blue-500/40 font-bold text-[11px] py-1.5 px-2.5 rounded-lg transition-colors"
+                    >
+                      <CopyPlus className="w-3.5 h-3.5" />
+                      <span>Have more {vehicle.model || 'units'}? + Add Units</span>
+                    </button>
                   </div>
                 )}
               </div>
@@ -625,6 +693,131 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>{submitting ? 'Saving to Calendar...' : 'Save Manual Booking'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ADD EXTRA FLEET UNITS MODAL (MULTI-UNIT POOL) */}
+      {cloneSourceVehicle && (
+        <div className="fixed inset-0 z-[75] bg-slate-950/85 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+          <div className="bg-[#0e1525] border border-slate-800 rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-[#0b1220] shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/25 text-blue-400 flex items-center justify-center shrink-0">
+                  <CopyPlus className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-white">Add More Units of Same Model</h3>
+                  <p className="text-[11px] text-slate-400">
+                    Copies rates & photos automatically — keeps your public website clean with 1 card per model.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCloneSourceVehicle(null)}
+                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitCloneUnits} className="p-5 space-y-4 overflow-y-auto admin-scroll">
+              {cloneError && (
+                <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl p-3 text-xs text-rose-300 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                  <span>{cloneError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Vehicle Model to Add Units For</label>
+                <select
+                  value={cloneSourceVehicle.id}
+                  onChange={(e) => {
+                    const found = vehicles.find((v) => v.id === e.target.value);
+                    if (found) setCloneSourceVehicle(found);
+                  }}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-blue-500"
+                >
+                  {vehicles
+                    .filter((v, idx, arr) => arr.findIndex((x) => (x.model || x.name) === (v.model || v.name)) === idx)
+                    .map((v) => {
+                      const existingCount = vehicles.filter((x) => (x.model || x.name) === (v.model || v.name)).length;
+                      return (
+                        <option key={v.id} value={v.id}>
+                          {v.name.replace(/\s*\(Unit\s*#?\d+\)\s*$/i, '')} (Currently {existingCount} unit
+                          {existingCount === 1 ? '' : 's'})
+                        </option>
+                      );
+                    })}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1.5">
+                  How many MORE units do you want to add?
+                </label>
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setCloneCount(n)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border transition-all ${
+                        cloneCount === n
+                          ? 'bg-blue-600 text-white border-blue-500'
+                          : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+                      }`}
+                    >
+                      +{n} unit{n === 1 ? '' : 's'}
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={cloneCount}
+                    onChange={(e) => setCloneCount(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
+                    className="w-20 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white text-center"
+                  />
+                </div>
+                <p className="text-[11px] text-emerald-400 font-semibold">
+                  Example: If you already have 1 Mirage and own 5 total, choose +4 units → you will have 5 Mirage units!
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                  Plate Numbers (Optional — 1 per line, or leave blank to auto-number)
+                </label>
+                <textarea
+                  rows={3}
+                  value={clonePlatesText}
+                  onChange={(e) => setClonePlatesText(e.target.value)}
+                  placeholder={'e.g.\nMIR-4422\nMIR-4423\nMIR-4424\nMIR-4425'}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-800 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 safe-area-pb">
+                <button
+                  type="button"
+                  onClick={() => setCloneSourceVehicle(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={cloning}
+                  className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-extrabold text-xs shadow-md shadow-blue-600/25"
+                >
+                  <CopyPlus className="w-4 h-4" />
+                  <span>{cloning ? 'Adding Units...' : `Add +${cloneCount} Unit${cloneCount === 1 ? '' : 's'} Now`}</span>
                 </button>
               </div>
             </form>

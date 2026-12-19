@@ -30,14 +30,14 @@ export async function getVehiclePublicCalendar(req: Request, res: Response) {
   let targetVehicles: any[] = [];
   if (vehicleId === 'all') {
     targetVehicles = await prisma.vehicle.findMany({
-      where: { deletedAt: null, isPublished: true },
+      where: { deletedAt: null },
       select: { id: true, name: true, model: true, plateNumber: true, category: true, status: true },
     });
   } else {
     if (!UUID_RE.test(vehicleId)) throw AppError.notFound('Vehicle not found');
-    const vehicle = await prisma.vehicle.findFirst({ where: { id: vehicleId, deletedAt: null, isPublished: true } });
+    const vehicle = await prisma.vehicle.findFirst({ where: { id: vehicleId, deletedAt: null } });
     targetVehicles = vehicle?.model
-      ? await prisma.vehicle.findMany({ where: { model: vehicle.model, deletedAt: null, isPublished: true } })
+      ? await prisma.vehicle.findMany({ where: { model: vehicle.model, deletedAt: null } })
       : vehicle
       ? [vehicle]
       : [];
