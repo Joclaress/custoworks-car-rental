@@ -1,3 +1,5 @@
+import { compressFormDataImages } from './imageCompress';
+
 const API_BASE = (
   ((import.meta as any).env?.VITE_API_URL as string) ||
   (typeof window !== 'undefined' && window.location.hostname === 'localhost'
@@ -273,23 +275,25 @@ class ApiService {
     return data;
   }
 
-  post<T>(endpoint: string, body?: unknown, options?: RequestInit): Promise<T> {
+  async post<T>(endpoint: string, body?: unknown, options?: RequestInit): Promise<T> {
     clearClientCache();
     const isFormData = body instanceof FormData;
+    const payload = isFormData ? await compressFormDataImages(body) : JSON.stringify(body);
     return this.request<T>(endpoint, {
       ...options,
       method: 'POST',
-      body: isFormData ? body : JSON.stringify(body),
+      body: payload,
     });
   }
 
-  patch<T>(endpoint: string, body?: unknown, options?: RequestInit): Promise<T> {
+  async patch<T>(endpoint: string, body?: unknown, options?: RequestInit): Promise<T> {
     clearClientCache();
     const isFormData = body instanceof FormData;
+    const payload = isFormData ? await compressFormDataImages(body) : JSON.stringify(body);
     return this.request<T>(endpoint, {
       ...options,
       method: 'PATCH',
-      body: isFormData ? body : JSON.stringify(body),
+      body: payload,
     });
   }
 

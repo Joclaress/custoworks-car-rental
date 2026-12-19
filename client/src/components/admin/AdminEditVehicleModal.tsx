@@ -79,7 +79,7 @@ export const AdminEditVehicleModal: React.FC<AdminEditVehicleModalProps> = ({
     setPhotoSuccess(null);
     try {
       const fd = new FormData();
-      fd.append('image', file);
+      fd.append('file', file);
       const res = await api.post<{ image: { id: string; url: string } }>(
         `/vehicles/${vehicle.id}/images`,
         fd

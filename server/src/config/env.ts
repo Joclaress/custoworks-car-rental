@@ -20,7 +20,7 @@ const envSchema = z.object({
   APP_TIMEZONE: z.string().default('Asia/Manila'),
   STORAGE_DRIVER: z.enum(['local', 'cloudinary']).default('local'),
   LOCAL_UPLOAD_DIR: z.string().default('./uploads'),
-  MAX_UPLOAD_MB: z.coerce.number().default(5),
+  MAX_UPLOAD_MB: z.coerce.number().default(25),
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),

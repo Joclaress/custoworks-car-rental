@@ -6,9 +6,10 @@ export const IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 export const DOC_MIME = [...IMAGE_MIME, 'application/pdf'];
 
 function make(allowed: string[]) {
+  const maxMb = Math.max(env.MAX_UPLOAD_MB || 25, 25);
   return multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: env.MAX_UPLOAD_MB * 1024 * 1024, files: 1 },
+    limits: { fileSize: maxMb * 1024 * 1024, files: 1 },
     fileFilter: (_req, file, cb) => {
       if (!allowed.includes(file.mimetype)) {
         return cb(AppError.badRequest(`Unsupported file type. Allowed: ${allowed.join(', ')}`));
