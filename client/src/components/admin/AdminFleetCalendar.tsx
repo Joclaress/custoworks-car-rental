@@ -118,6 +118,11 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
       .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
   };
 
+  const isOngoingEvent = (ev: AdminCalendarEvent) =>
+    ev.extendedProps?.status === 'ONGOING' ||
+    ev.state === 'ONGOING' ||
+    ev.extendedProps?.state === 'ONGOING';
+
   const getReturnUrgency = (ev: AdminCalendarEvent): 'OVERDUE' | 'DUE_SOON' | 'RETURNING_TODAY' | null => {
     if (isMaintenanceEvent(ev)) return null;
     const now = new Date();
@@ -160,11 +165,6 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
       .filter((item) => item.urgency !== null && item.vehicle)
       .sort((a, b) => new Date(a.ev.end).getTime() - new Date(b.ev.end).getTime());
   }, [activeEvents, visibleVehicles]);
-
-  const isOngoingEvent = (ev: AdminCalendarEvent) =>
-    ev.extendedProps?.status === 'ONGOING' ||
-    ev.state === 'ONGOING' ||
-    ev.extendedProps?.state === 'ONGOING';
 
   // Summary for any single day across visible vehicles (preserves ALL back-to-back same-day bookings!)
   const getDaySummary = (day: Date) => {
