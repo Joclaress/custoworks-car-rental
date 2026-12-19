@@ -49,7 +49,7 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
   // Availability checker window
   const [checkStart, setCheckStart] = useState<string>(toLocalInput(defaultStart));
   const [checkEnd, setCheckEnd] = useState<string>(toLocalInput(defaultEnd));
-  const [availabilityFilter, setAvailabilityFilter] = useState<'ALL' | 'AVAILABLE' | 'UNAVAILABLE'>('ALL');
+  const [availabilityFilter, setAvailabilityFilter] = useState<'ALL' | 'AVAILABLE' | 'ON_ROAD' | 'UNAVAILABLE'>('ALL');
 
   // Manual Booking Modal state
   const [manualModalOpen, setManualModalOpen] = useState<boolean>(false);
@@ -149,11 +149,17 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
   const fleetAvailability = useMemo(() => {
     return vehicles.map((v) => {
       const conflicts = getOverlappingEvents(v.id, checkStart, checkEnd);
-      const isMaintenance = v.status === 'MAINTENANCE' || conflicts.some((c) => c.extendedProps?.type === 'BLOCK' || c.state === 'MAINTENANCE');
+      const isOngoing = conflicts.some(
+        (c) => c.extendedProps?.status === 'ONGOING' || c.state === 'ONGOING' || c.extendedProps?.state === 'ONGOING'
+      );
+      const isMaintenance =
+        !isOngoing &&
+        (v.status === 'MAINTENANCE' || conflicts.some((c) => c.extendedProps?.type === 'BLOCK' || c.state === 'MAINTENANCE'));
       const isAvailable = conflicts.length === 0 && v.status !== 'MAINTENANCE';
       return {
         vehicle: v,
         isAvailable,
+        isOngoing,
         isMaintenance,
         conflicts,
       };
@@ -161,11 +167,13 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
   }, [vehicles, calendarEvents, checkStart, checkEnd]);
 
   const availableCount = fleetAvailability.filter((x) => x.isAvailable).length;
-  const unavailableCount = fleetAvailability.length - availableCount;
+  const onRoadCount = fleetAvailability.filter((x) => x.isOngoing).length;
+  const bookedBlockedCount = fleetAvailability.filter((x) => !x.isAvailable && !x.isOngoing).length;
 
   const visibleUnits = fleetAvailability.filter((x) => {
     if (availabilityFilter === 'AVAILABLE') return x.isAvailable;
-    if (availabilityFilter === 'UNAVAILABLE') return !x.isAvailable;
+    if (availabilityFilter === 'ON_ROAD') return x.isOngoing;
+    if (availabilityFilter === 'UNAVAILABLE') return !x.isAvailable && !x.isOngoing;
     return true;
   });
 
@@ -411,6 +419,18 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
             </button>
             <button
               type="button"
+              onClick={() => setAvailabilityFilter('ON_ROAD')}
+              className={`px-3 py-1.5 rounded-xl font-bold border inline-flex items-center gap-1.5 transition-all ${
+                availabilityFilter === 'ON_ROAD'
+                  ? 'bg-purple-600 text-white border-purple-500'
+                  : 'bg-purple-500/15 text-purple-300 border-purple-500/30 hover:bg-purple-500/25'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full bg-purple-400 animate-pulse" />
+              <span>On the Road ({onRoadCount})</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setAvailabilityFilter('UNAVAILABLE')}
               className={`px-3 py-1.5 rounded-xl font-bold border inline-flex items-center gap-1.5 transition-all ${
                 availabilityFilter === 'UNAVAILABLE'
@@ -419,14 +439,14 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
               }`}
             >
               <XCircle className="w-3.5 h-3.5" />
-              <span>Booked / Blocked ({unavailableCount})</span>
+              <span>Booked / Maint ({bookedBlockedCount})</span>
             </button>
           </div>
         </div>
 
         {/* Live Fleet Availability Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-          {visibleUnits.map(({ vehicle, isAvailable, isMaintenance, conflicts }) => {
+          {visibleUnits.map(({ vehicle, isAvailable, isOngoing, isMaintenance, conflicts }) => {
             const firstConflict = conflicts[0];
             return (
               <div
@@ -434,6 +454,10 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
                 className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-all ${
                   isAvailable
                     ? 'bg-emerald-500/[0.05] border-emerald-500/25 hover:border-emerald-400/50'
+                    : isOngoing
+                    ? 'bg-purple-500/[0.10] border-purple-500/40'
+                    : isMaintenance
+                    ? 'bg-amber-500/[0.06] border-amber-500/30'
                     : 'bg-rose-500/[0.05] border-rose-500/25'
                 }`}
               >
@@ -445,15 +469,18 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
                     </p>
                   </div>
                   <span
-                    className={`shrink-0 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${
+                    className={`shrink-0 inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${
                       isAvailable
                         ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                        : isOngoing
+                        ? 'bg-purple-500/25 text-purple-200 border-purple-400/40'
                         : isMaintenance
                         ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
                         : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
                     }`}
                   >
-                    {isAvailable ? 'Available' : isMaintenance ? 'Maintenance' : 'Booked'}
+                    {isOngoing && <span className="w-1.5 h-1.5 rounded-full bg-purple-300 animate-pulse" />}
+                    {isAvailable ? 'Available' : isOngoing ? 'On the Road' : isMaintenance ? 'Maintenance' : 'Booked'}
                   </span>
                 </div>
 
