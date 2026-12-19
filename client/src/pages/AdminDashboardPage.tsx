@@ -358,7 +358,7 @@ export const AdminDashboardPage: React.FC = () => {
     setReleaseAmount(fin.balanceDue > 0 ? fin.balanceDue.toString() : '0');
     const cashMethod = paymentMethods.find((m) => m.kind === 'CASH' || m.code === 'CASH') || paymentMethods[0];
     if (cashMethod) setReleasePaymentMethodId(cashMethod.id);
-    setReleaseRefNumber('CASH');
+    setReleaseRefNumber(`CASH-${b.reference}`);
     setReleaseNotes('Remaining rental balance paid upon vehicle release');
     setReleaseMarkOngoing(true);
     setReleaseIsTieUp(false);
@@ -417,7 +417,7 @@ export const AdminDashboardPage: React.FC = () => {
           paymentMethodId: releasePaymentMethodId,
           type: 'RENTAL_BALANCE',
           amount: amountToPay,
-          referenceNumber: releaseRefNumber.trim() || 'CASH',
+          referenceNumber: releaseRefNumber.trim() || `CASH-${releaseModalBooking.reference}`,
           notes: finalNotes,
           paidAt: new Date().toISOString(),
         });
@@ -553,7 +553,7 @@ export const AdminDashboardPage: React.FC = () => {
     const cashMethod = paymentMethods.find((m) => m.kind === 'CASH' || m.code === 'CASH') || paymentMethods[0];
     if (cashMethod) setRefundDepositMethodId(cashMethod.id);
     setRefundDepositAmount('1000');
-    setRefundRefNumber('CASH_REFUND');
+    setRefundRefNumber(`REFUND-${b.reference}`);
     setInspectClean(true);
     setInspectFuel(true);
     setInspectDamageFree(true);
@@ -573,7 +573,7 @@ export const AdminDashboardPage: React.FC = () => {
             paymentMethodId: refundDepositMethodId,
             type: 'SECURITY_DEPOSIT_REFUND',
             amount: refundAmt,
-            referenceNumber: refundRefNumber.trim() || 'CASH_REFUND',
+            referenceNumber: refundRefNumber.trim() || `REFUND-${completeModalBooking.reference}`,
             notes: 'Security deposit refunded upon clean vehicle return inspection',
             paidAt: new Date().toISOString(),
           });

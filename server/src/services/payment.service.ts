@@ -139,6 +139,23 @@ export async function recordPayment(
       const b = await lockBooking(tx, bookingId);
       const method = await tx.paymentMethod.findFirst({ where: { id: input.paymentMethodId, deletedAt: null } });
       if (!method) throw AppError.badRequest('Invalid payment method');
+
+      const receiptNumber = makeReference('OR');
+      let finalRef = input.referenceNumber?.trim() || null;
+      const isGenericRef = Boolean(finalRef && /^(cash|cash_refund|refund|otc|paid|n\/a|na|none)$/i.test(finalRef));
+
+      if (method.kind === 'CASH' || isGenericRef) {
+        const prefix = finalRef ? finalRef.toUpperCase().replace(/\s+/g, '_') : 'CASH';
+        finalRef = `${prefix}-${b.reference}`;
+        const existingSameRef = await tx.payment.findFirst({
+          where: { paymentMethodId: method.id, referenceNumber: finalRef },
+          select: { id: true },
+        });
+        if (existingSameRef) {
+          finalRef = `${finalRef}-${receiptNumber.slice(-5)}`;
+        }
+      }
+
       const p = await tx.payment.create({
         data: {
           bookingId,
@@ -146,13 +163,13 @@ export async function recordPayment(
           type: input.type,
           status: 'APPROVED',
           amount: input.amount,
-          referenceNumber: input.referenceNumber?.trim() || null,
+          referenceNumber: finalRef,
           notes: input.notes,
           submittedById: actorId,
           verifiedById: actorId,
           verifiedAt: new Date(),
           paidAt: input.paidAt ?? new Date(),
-          receiptNumber: makeReference('OR'),
+          receiptNumber,
         },
       });
       if (input.type === 'RESERVATION_FEE' && ['PENDING_PAYMENT', 'PAYMENT_VERIFICATION'].includes(b.status)) {
