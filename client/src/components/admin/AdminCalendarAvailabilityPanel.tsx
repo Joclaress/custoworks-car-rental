@@ -495,23 +495,30 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
                   </button>
                 ) : (
                   <div className="space-y-2">
-                    <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5 text-[11px] space-y-1">
-                      <p className="font-bold text-slate-200 truncate">
-                        {firstConflict?.extendedProps?.customerName
-                          ? `${firstConflict.extendedProps.customerName}${
-                              firstConflict.extendedProps.reference ? ` · #${firstConflict.extendedProps.reference}` : ''
-                            }`
-                          : firstConflict?.extendedProps?.reason || firstConflict?.title || 'Unit unavailable'}
-                      </p>
-                      {firstConflict?.start && firstConflict?.end && (
-                        <p className="text-slate-400 flex items-center gap-1">
-                          <Clock className="w-3 h-3 shrink-0 text-slate-500" />
-                          <span className="truncate">
-                            {format(new Date(firstConflict.start), 'MMM d, h:mm a')} →{' '}
-                            {format(new Date(firstConflict.end), 'MMM d, h:mm a')}
-                          </span>
-                        </p>
-                      )}
+                    <div className="space-y-1.5">
+                      {(conflicts.length > 0 ? conflicts : [firstConflict]).filter(Boolean).map((conf: any, idx: number) => (
+                        <div
+                          key={conf.id || idx}
+                          className="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5 text-[11px] space-y-1"
+                        >
+                          <p className="font-bold text-slate-200 truncate">
+                            {conf?.extendedProps?.customerName
+                              ? `${conf.extendedProps.customerName}${
+                                  conf.extendedProps.reference ? ` · #${conf.extendedProps.reference}` : ''
+                                }`
+                              : conf?.extendedProps?.reason || conf?.title || 'Unit unavailable'}
+                          </p>
+                          {conf?.start && conf?.end && (
+                            <p className="text-slate-400 flex items-center gap-1">
+                              <Clock className="w-3 h-3 shrink-0 text-slate-500" />
+                              <span className="truncate">
+                                {format(new Date(conf.start), 'MMM d, h:mm a')} →{' '}
+                                {format(new Date(conf.end), 'MMM d, h:mm a')}
+                              </span>
+                            </p>
+                          )}
+                        </div>
+                      ))}
                     </div>
                     <button
                       type="button"
