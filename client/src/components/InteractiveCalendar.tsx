@@ -177,18 +177,27 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
     // If customer selected a specific model like Mirage G4:
     if (selectedVehicle && targetModel) {
       const siblingCount = vehicles.filter((v) => getModelKey(v.model, v.name) === targetModel).length;
-      const fleetTotal =
-        siblingCount > 0
-          ? siblingCount
-          : Number(selectedVehicle.availableFleetCount) || Number(selectedVehicle.fleetCount) || 1;
+      const fleetTotal = Math.max(
+        siblingCount,
+        Number(selectedVehicle.fleetCount) || Number(selectedVehicle.availableFleetCount) || 1
+      );
 
-      // Find all active events belonging to this model
-      const modelEvents = activeEventsForDay.filter((ev) => {
+      // Find all active events belonging to this model, deduplicated per unique physical unit (resourceId)
+      // so back-to-back same-day turnovers on Unit #1 never steal a free slot from Unit #2!
+      const rawModelEvents = activeEventsForDay.filter((ev) => {
         const evKey = getModelKey(ev.extendedProps?.model, ev.extendedProps?.vehicleName || ev.title);
         if (evKey === targetModel) return true;
         const matchedVeh = vehicles.find((v) => v.id === ev.resourceId);
         return matchedVeh && getModelKey(matchedVeh.model, matchedVeh.name) === targetModel;
       });
+      const seenUnitEvents = new Map<string, any>();
+      for (const ev of rawModelEvents) {
+        const unitKey = ev.resourceId || `${ev.start}-${ev.end}-${ev.title || ''}`;
+        if (!seenUnitEvents.has(unitKey)) {
+          seenUnitEvents.set(unitKey, ev);
+        }
+      }
+      const modelEvents = Array.from(seenUnitEvents.values());
 
       // Find permanent maintenance/unavailable vehicles for this model
       const permBlocked = vehicles.filter(
@@ -303,9 +312,18 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
       );
 
       const isMaint = (ev: any) => (ev.state || ev.extendedProps?.state) === 'MAINTENANCE' || ev.extendedProps?.type === 'BLOCK';
-      const bookedCount = modelEvents.filter((ev) => !isMaint(ev)).length;
-      const maintCount = modelEvents.filter((ev) => isMaint(ev)).length + permBlocked.length;
-      const totalBlocked = Math.min(vFleet, bookedCount + maintCount);
+      // Count distinct physical units (resourceId) so back-to-back turnovers on the same unit never over-count!
+      const bookedUnitIds = new Set(
+        modelEvents.filter((ev) => !isMaint(ev)).map((ev) => ev.resourceId || `${ev.start}-${ev.end}-${ev.title || ''}`)
+      );
+      const maintUnitIds = new Set([
+        ...modelEvents.filter((ev) => isMaint(ev)).map((ev) => ev.resourceId || `${ev.start}-${ev.end}-${ev.title || ''}`),
+        ...permBlocked.map((v) => v.id),
+      ]);
+      const allBlockedUnitIds = new Set([...bookedUnitIds, ...maintUnitIds]);
+      const bookedCount = bookedUnitIds.size;
+      const maintCount = maintUnitIds.size;
+      const totalBlocked = Math.min(vFleet, allBlockedUnitIds.size);
       const available = Math.max(0, vFleet - totalBlocked);
 
       modelMap.set(shortName, {

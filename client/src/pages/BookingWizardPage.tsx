@@ -238,8 +238,9 @@ export const BookingWizardPage: React.FC = () => {
   const [paymentReceiptPreview, setPaymentReceiptPreview] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
 
-  // Calendar Busy Dates for Fleet Availability
+  // Calendar Busy Dates & Live Fleet Units for Accurate Per-Unit Availability
   const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
+  const [fleetUnits, setFleetUnits] = useState<any[]>([]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
@@ -506,13 +507,16 @@ export const BookingWizardPage: React.FC = () => {
     }
   }, [user]);
 
-  // Fetch fleet calendar events for real-time live availability
+  // Fetch fleet calendar events & all physical units for real-time live availability
   useEffect(() => {
     api
-      .get<{ events: any[] }>('/calendar/fleet')
+      .get<{ events: any[]; vehicles?: any[] }>('/calendar/fleet', { forceRefresh: true })
       .then((res) => {
         if (Array.isArray(res?.events)) {
           setCalendarEvents(res.events);
+        }
+        if (Array.isArray(res?.vehicles)) {
+          setFleetUnits(res.vehicles);
         }
       })
       .catch((err) => console.error(err));
@@ -529,41 +533,75 @@ export const BookingWizardPage: React.FC = () => {
   };
 
   const checkVehicleAvailability = (v: Vehicle) => {
-    if (!pickupAt || !returnAt) {
-      const avail = (v as any).availableFleetCount ?? (v.status === 'AVAILABLE' ? 1 : 0);
-      return { isAvailable: avail > 0, availableCount: avail, totalCount: Number((v as any).fleetCount) || 1 };
-    }
-
-    const pStart = startOfDay(new Date(pickupAt));
-    const rStart = startOfDay(new Date(returnAt));
-    if (isNaN(pStart.getTime()) || isNaN(rStart.getTime())) {
-      return { isAvailable: true, availableCount: 1, totalCount: 1 };
+    if (!v || !v.id) {
+      return { isAvailable: false, availableCount: 0, totalCount: 0, bookedCount: 0 };
     }
 
     const targetKey = getVehKey(v.name, v.model);
-    const totalFleet = targetKey === 'mirage' ? 5 : Number((v as any).fleetCount) || 1;
 
+    // Real physical units for this model from /calendar/fleet (includes all cloned sibling units)
+    const matchingUnits =
+      fleetUnits.length > 0
+        ? fleetUnits.filter((u) => u.id === v.id || getVehKey(u.name, u.model) === targetKey)
+        : [];
+
+    const activeUnits = matchingUnits.filter((u) => u.status === 'AVAILABLE');
+    const totalCount = matchingUnits.length > 0 ? matchingUnits.length : Number((v as any).fleetCount) || 1;
+
+    if (!pickupAt || !returnAt) {
+      const avail =
+        matchingUnits.length > 0
+          ? activeUnits.length
+          : (v as any).availableFleetCount ?? (v.status === 'AVAILABLE' ? 1 : 0);
+      return { isAvailable: avail > 0, availableCount: avail, totalCount, bookedCount: Math.max(0, totalCount - avail) };
+    }
+
+    const pDate = new Date(pickupAt);
+    const rDate = new Date(returnAt);
+    if (isNaN(pDate.getTime()) || isNaN(rDate.getTime()) || !(rDate > pDate)) {
+      const avail = matchingUnits.length > 0 ? activeUnits.length : v.status === 'AVAILABLE' ? 1 : 0;
+      return { isAvailable: avail > 0, availableCount: avail, totalCount, bookedCount: Math.max(0, totalCount - avail) };
+    }
+
+    // Exact timestamp interval overlap (matches backend lockAndAssertAvailable: evStart < rDate && evEnd > pDate)
     const overlapping = calendarEvents.filter((ev) => {
       if (ev.state === 'RETURNED' || ev.state === 'COMPLETED' || ev.state === 'CANCELLED') return false;
 
-      const evStart = startOfDay(new Date(ev.start));
-      const evEnd = startOfDay(new Date(ev.end));
-      const overlaps = pStart <= evEnd && rStart >= evStart;
+      const evStart = new Date(ev.start);
+      const evEnd = new Date(ev.end);
+      if (isNaN(evStart.getTime()) || isNaN(evEnd.getTime())) return false;
+      const overlaps = evStart < rDate && evEnd > pDate;
       if (!overlaps) return false;
 
       if (ev.resourceId === v.id) return true;
+      if (matchingUnits.some((u) => u.id === ev.resourceId)) return true;
       const evKey = getVehKey(ev.extendedProps?.vehicleName || ev.title, ev.extendedProps?.model);
       return evKey === targetKey;
     });
 
+    // Check availability per physical unit so multiple back-to-back bookings on Unit #1 never block a free Unit #2
+    if (matchingUnits.length > 0) {
+      const busyUnitIds = new Set(overlapping.map((ev) => ev.resourceId).filter(Boolean));
+      const freeUnits = activeUnits.filter((u) => !busyUnitIds.has(u.id));
+      const availableCount = freeUnits.length;
+      return {
+        isAvailable: availableCount > 0,
+        availableCount,
+        totalCount: matchingUnits.length,
+        bookedCount: Math.max(0, matchingUnits.length - availableCount),
+      };
+    }
+
+    // Fallback before fleetUnits finishes loading
     const isPermBlocked = v.status === 'MAINTENANCE' || v.status === 'UNAVAILABLE';
-    const bookedCount = overlapping.length;
-    const availableCount = isPermBlocked ? 0 : Math.max(0, totalFleet - bookedCount);
+    const busyUnitIds = new Set(overlapping.map((ev) => ev.resourceId || ev.id));
+    const bookedCount = busyUnitIds.size;
+    const availableCount = isPermBlocked ? 0 : Math.max(0, totalCount - bookedCount);
 
     return {
       isAvailable: availableCount > 0,
       availableCount,
-      totalCount: totalFleet,
+      totalCount,
       bookedCount,
     };
   };
@@ -578,7 +616,7 @@ export const BookingWizardPage: React.FC = () => {
         }
       }
     }
-  }, [pickupAt, returnAt, calendarEvents, vehicles]);
+  }, [pickupAt, returnAt, calendarEvents, fleetUnits, vehicles]);
 
   // Recalculate quote
   const fetchQuote = async () => {
