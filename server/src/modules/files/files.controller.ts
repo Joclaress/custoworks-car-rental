@@ -20,7 +20,8 @@ export async function viewRequirementDocument(req: Request, res: Response) {
   const isOwner = doc.bookingRequirement.booking.customerId === req.user!.id;
   if (!isStaff && !isOwner) throw AppError.notFound('Document not found');
 
-  await sendPrivateFile(res, doc.storageProvider, doc.storageKey, doc.mimeType);
+  const download = req.query.download === '1' || req.query.download === 'true';
+  await sendPrivateFile(res, doc.storageProvider, doc.storageKey, doc.mimeType, download);
 }
 
 export async function viewPaymentProof(req: Request, res: Response) {
@@ -36,11 +37,13 @@ export async function viewPaymentProof(req: Request, res: Response) {
   const isOwner = payment.booking.customerId === req.user!.id;
   if (!isStaff && !isOwner) throw AppError.notFound('Payment proof not found');
 
+  const download = req.query.download === '1' || req.query.download === 'true';
   await sendPrivateFile(
     res,
     payment.proofStorageProvider || 'local',
     payment.proofStorageKey,
-    payment.proofMimeType || 'image/jpeg'
+    payment.proofMimeType || 'image/jpeg',
+    download
   );
 }
 

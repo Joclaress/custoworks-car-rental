@@ -15,6 +15,9 @@ requirementRoutes.post(
   c.uploadDocument
 );
 
+// Staff: initialize requirement photo slots on manual/walk-in bookings
+requirementRoutes.post('/booking/:bookingId/ensure-slots', authenticate, requireStaff, c.adminEnsureRequirementSlots);
+
 // Admin review
 requirementRoutes.post('/:requirementId/review', authenticate, requireStaff, c.adminReviewRequirement);
 requirementRoutes.post('/:requirementId/ai-verify', authenticate, requireStaff, c.adminAiVerifyRequirement);

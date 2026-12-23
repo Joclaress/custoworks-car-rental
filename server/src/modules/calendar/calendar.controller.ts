@@ -379,6 +379,11 @@ export async function createAdminManualBooking(req: Request, res: Response) {
       returnAt: ret,
     });
 
+    const activeReqTypes = await tx.requirementType.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: 'asc' },
+    });
+
     const created = await tx.booking.create({
       data: {
         reference,
@@ -412,6 +417,18 @@ export async function createAdminManualBooking(req: Request, res: Response) {
         submittedAt: now,
         confirmedAt: normalizedStatus === 'CONFIRMED' || normalizedStatus === 'ONGOING' ? now : null,
         releasedAt: normalizedStatus === 'ONGOING' ? now : null,
+        ...(activeReqTypes.length > 0
+          ? {
+              requirements: {
+                create: activeReqTypes.map((rt) => ({
+                  requirementTypeId: rt.id,
+                  name: rt.name,
+                  isRequired: rt.isRequired,
+                  status: 'NOT_SUBMITTED' as const,
+                })),
+              },
+            }
+          : {}),
         statusHistory: {
           create: {
             fromStatus: null,

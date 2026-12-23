@@ -165,7 +165,13 @@ export async function servePublicDbFallback(req: Request, res: Response, next: N
 }
 
 /** Streams a private file to an (already authorised) response. */
-export async function sendPrivateFile(res: Response, provider: string, key: string, mime?: string | null) {
+export async function sendPrivateFile(
+  res: Response,
+  provider: string,
+  key: string,
+  mime?: string | null,
+  download = false,
+) {
   if (provider === 'cloudinary') {
     const dot = key.lastIndexOf('.');
     const publicId = key.slice(0, dot);
@@ -178,12 +184,14 @@ export async function sendPrivateFile(res: Response, provider: string, key: stri
     return res.redirect(302, url);
   }
 
+  const disposition = download ? 'attachment' : 'inline';
+
   // 1. Check fast local disk cache first
   const abs = path.resolve(localPrivateDir, key);
   if (abs.startsWith(localPrivateDir) && fs.existsSync(abs)) {
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Disposition', `inline; filename="${path.basename(key)}"`);
+    res.setHeader('Content-Disposition', `${disposition}; filename="${path.basename(key)}"`);
     if (mime) res.type(mime);
     const stat = await fs.promises.stat(abs);
     res.setHeader('Content-Length', stat.size);
@@ -196,7 +204,7 @@ export async function sendPrivateFile(res: Response, provider: string, key: stri
   if (stored) {
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Disposition', `inline; filename="${path.basename(key)}"`);
+    res.setHeader('Content-Disposition', `${disposition}; filename="${path.basename(key)}"`);
     res.type(mime || stored.mimeType);
     res.setHeader('Content-Length', stored.data.length);
     return res.send(stored.data);

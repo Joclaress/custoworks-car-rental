@@ -5,7 +5,7 @@ import { AppError } from '../../lib/errors';
 import { parse } from '../../middleware/error';
 import { audit } from '../../services/audit.service';
 import { notifyAdmin, notifyBooking } from '../../services/notification.service';
-import { reviewRequirement, uploadRequirementDocument } from '../../services/requirement.service';
+import { ensureBookingRequirementSlots, reviewRequirement, uploadRequirementDocument } from '../../services/requirement.service';
 import { verifyDocumentLegitimacy } from '../../services/ai-verification.service';
 import { requirementTypeSchema, reviewRequirementSchema, updateRequirementTypeSchema } from './requirements.schema';
 
@@ -29,16 +29,24 @@ export async function uploadDocument(req: Request, res: Response) {
     action: 'requirement.upload',
     entityType: 'booking_requirement',
     entityId: requirementId,
-    details: { documentId: result.doc.id, filename: result.doc.originalName },
+    details: { documentId: result.doc.id, filename: result.doc.originalName, uploadedByStaff: isStaff },
     req,
   });
 
-  await notifyAdmin(
-    `New Requirement Uploaded for ${result.booking.reference}`,
-    `Document uploaded for "${result.requirement.name}".`
-  );
+  if (!isStaff) {
+    notifyAdmin(
+      `New Requirement Uploaded for ${result.booking.reference}`,
+      `Document uploaded for "${result.requirement.name}".`
+    ).catch((err) => console.warn('Admin requirement upload notification failed:', err));
+  }
 
   res.status(201).json(result);
+}
+
+export async function adminEnsureRequirementSlots(req: Request, res: Response) {
+  const bookingId = String(req.params.bookingId);
+  const result = await ensureBookingRequirementSlots(bookingId);
+  res.json(result);
 }
 
 export async function adminReviewRequirement(req: Request, res: Response) {

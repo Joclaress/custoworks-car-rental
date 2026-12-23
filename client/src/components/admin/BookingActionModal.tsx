@@ -21,6 +21,9 @@ import {
   Sparkles,
   CalendarClock,
   Save,
+  Upload,
+  Download,
+  FolderPlus,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { Booking, Vehicle } from '../../types';
@@ -188,6 +191,36 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
       await refreshAll(action === 'APPROVE' ? 'Document approved!' : 'Document rejected — customer notified to re-upload.');
     } catch (err: any) {
       setError(err?.message || 'Failed to review requirement.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleStaffUploadReq = async (reqId: string, reqName: string, file?: File | null) => {
+    if (!file || !booking?.id) return;
+    setBusyAction(`upload-${reqId}`);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      await api.post(`/requirements/booking/${booking.id}/upload/${reqId}`, fd);
+      await refreshAll(`Saved "${reqName}" permanently to cloud records!`);
+    } catch (err: any) {
+      setError(err?.message || `Failed to upload photo for ${reqName}.`);
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleEnableIdSlots = async () => {
+    if (!booking?.id) return;
+    setBusyAction('ensure-slots');
+    setError(null);
+    try {
+      await api.post(`/requirements/booking/${booking.id}/ensure-slots`);
+      await refreshAll('ID photo upload slots added! You can now attach Driver’s License & ID photos.');
+    } catch (err: any) {
+      setError(err?.message || 'Failed to initialize ID photo slots.');
     } finally {
       setBusyAction(null);
     }
@@ -521,14 +554,22 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                                   className="max-h-36 w-auto rounded-lg border border-slate-700 bg-slate-950 object-contain"
                                 />
                               </a>
-                              <a
-                                href={api.getFileUrl(`/files/payments/${p.id}/proof`)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-400 hover:underline"
-                              >
-                                <ExternalLink className="w-3 h-3" /> Open Full Receipt Photo
-                              </a>
+                              <div className="flex flex-wrap items-center gap-3">
+                                <a
+                                  href={api.getFileUrl(`/files/payments/${p.id}/proof`)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-400 hover:underline"
+                                >
+                                  <ExternalLink className="w-3 h-3" /> Open Full Receipt
+                                </a>
+                                <a
+                                  href={api.getFileUrl(`/files/payments/${p.id}/proof?download=1`)}
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400 hover:underline"
+                                >
+                                  <Download className="w-3 h-3" /> Save Copy
+                                </a>
+                              </div>
                             </div>
                           )}
                         </div>
@@ -562,16 +603,16 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
               </div>
 
               {/* ============================================================ */}
-              {/* STEP 2: DRIVER IDs & CONFIRM BOOKING (ALL RIGHT HERE!)       */}
+              {/* STEP 2: DRIVER IDs, ARCHIVE RECORDS & CONFIRM BOOKING        */}
               {/* ============================================================ */}
-              {!isTerminal && (
-                <div
-                  className={`rounded-2xl border p-4 space-y-3 ${
-                    currentStep === 2
-                      ? 'bg-blue-500/[0.08] border-blue-500/40'
-                      : 'bg-[#0b1220] border-slate-800'
-                  }`}
-                >
+              <div
+                className={`rounded-2xl border p-4 space-y-3 ${
+                  !isTerminal && currentStep === 2
+                    ? 'bg-blue-500/[0.08] border-blue-500/40'
+                    : 'bg-[#0b1220] border-slate-800'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className={`w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center ${
                       currentStep > 2 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-blue-500/20 text-blue-300'
@@ -580,73 +621,110 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                     </span>
                     <div>
                       <h4 className="text-xs sm:text-sm font-extrabold text-white">
-                        Step 2: Check IDs & Confirm Booking
+                        Step 2: Customer IDs & Document Records
                       </h4>
                       <p className="text-[11px] text-slate-400">
                         {currentStep > 2
-                          ? 'Booking is confirmed and locked on the calendar.'
+                          ? 'You can upload, replace, or download ID photos anytime — saved permanently in the cloud database.'
                           : booking.rentalType === 'WITH_DRIVER'
-                          ? 'With-Driver trip — no license required! Click Confirm Booking below.'
-                          : 'Approve uploaded IDs below (or confirm directly if verified via Messenger / in person).'}
+                          ? 'With-Driver trip — no license required! You can still attach ID photos for records if needed.'
+                          : 'Approve uploaded IDs below, upload photos from Messenger/camera, or confirm directly.'}
                       </p>
                     </div>
                   </div>
+                </div>
 
-                  {requirements.length > 0 && (
-                    <div className="space-y-2">
-                      {requirements.map((req: any) => {
-                        const latestDoc = req.documents?.[0];
-                        return (
-                          <div
-                            key={req.id}
-                            className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
-                          >
-                            <div className="space-y-1 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-bold text-white">{req.name}</span>
-                                <span className="text-[10px] text-slate-400">
-                                  {req.isRequired ? '(Required)' : '(Optional)'}
-                                </span>
-                                <StatusBadge status={req.status} />
-                              </div>
-                              {latestDoc ? (
-                                <div className="pt-1 space-y-1.5">
-                                  <a
-                                    href={api.getFileUrl(`/files/requirements/${latestDoc.id}`)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="block w-fit"
-                                  >
-                                    <img
-                                      src={api.getFileUrl(`/files/requirements/${latestDoc.id}`)}
-                                      alt={req.name}
-                                      onError={(e) => {
-                                        (e.currentTarget as HTMLImageElement).style.display = 'none';
-                                      }}
-                                      className="max-h-28 w-auto rounded-lg border border-slate-700 bg-slate-950 object-contain"
-                                    />
-                                  </a>
+                {requirements.length > 0 ? (
+                  <div className="space-y-2">
+                    {requirements.map((req: any) => {
+                      const latestDoc = req.documents?.[0];
+                      const isUploadingThis = busyAction === `upload-${req.id}`;
+                      return (
+                        <div
+                          key={req.id}
+                          className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-xs"
+                        >
+                          <div className="space-y-1.5 min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-bold text-white">{req.name}</span>
+                              <span className="text-[10px] text-slate-400">
+                                {req.isRequired ? '(Required)' : '(Optional)'}
+                              </span>
+                              <StatusBadge status={req.status} />
+                            </div>
+                            {latestDoc ? (
+                              <div className="pt-1 space-y-1.5">
+                                <a
+                                  href={api.getFileUrl(`/files/requirements/${latestDoc.id}`)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block w-fit"
+                                >
+                                  <img
+                                    src={api.getFileUrl(`/files/requirements/${latestDoc.id}`)}
+                                    alt={req.name}
+                                    onError={(e) => {
+                                      (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                    }}
+                                    className="max-h-32 w-auto rounded-lg border border-slate-700 bg-slate-950 object-contain"
+                                  />
+                                </a>
+                                <div className="flex flex-wrap items-center gap-3">
                                   <a
                                     href={api.getFileUrl(`/files/requirements/${latestDoc.id}`)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-400 hover:underline"
                                   >
-                                    <ExternalLink className="w-3 h-3" /> Open Full Uploaded ID
+                                    <ExternalLink className="w-3 h-3" /> Open Full ID
+                                  </a>
+                                  <a
+                                    href={api.getFileUrl(`/files/requirements/${latestDoc.id}?download=1`)}
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400 hover:underline"
+                                  >
+                                    <Download className="w-3 h-3" /> Save Copy
                                   </a>
                                 </div>
-                              ) : (
-                                <span className="text-[11px] text-slate-500">Not uploaded online</span>
-                              )}
-                            </div>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-slate-500 block">No photo uploaded yet</span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <label
+                              className={`inline-flex items-center justify-center gap-1.5 cursor-pointer bg-slate-800 hover:bg-slate-700 text-blue-300 hover:text-white border border-slate-700 font-bold text-[11px] px-3 py-2 sm:py-1.5 rounded-lg transition-colors ${
+                                busyAction !== null ? 'opacity-50 pointer-events-none' : ''
+                              }`}
+                            >
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>
+                                {isUploadingThis
+                                  ? 'Uploading...'
+                                  : latestDoc
+                                  ? 'Upload / Replace Photo'
+                                  : 'Upload Photo'}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/*,.pdf"
+                                className="hidden"
+                                disabled={busyAction !== null}
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  e.target.value = '';
+                                  if (f) handleStaffUploadReq(req.id, req.name, f);
+                                }}
+                              />
+                            </label>
 
                             {latestDoc && req.status !== 'APPROVED' && (
-                              <div className="flex items-center gap-2 shrink-0">
+                              <>
                                 <button
                                   type="button"
                                   disabled={busyAction !== null}
                                   onClick={() => handleReviewReq(req.id, 'APPROVE')}
-                                  className="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] px-3 py-2 sm:py-1.5 rounded-lg transition-colors"
+                                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] px-3 py-2 sm:py-1.5 rounded-lg transition-colors"
                                 >
                                   ✓ Approve ID
                                 </button>
@@ -658,46 +736,64 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                                 >
                                   Reject
                                 </button>
-                              </div>
+                              </>
                             )}
                           </div>
-                        );
-                      })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="bg-slate-900/70 border border-dashed border-slate-700 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div>
+                      <p className="font-bold text-slate-200">No ID photo slots on this manual booking yet</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Click the button to attach Driver’s License, Secondary ID, or Selfie photos permanently to this booking.
+                      </p>
                     </div>
-                  )}
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={handleEnableIdSlots}
+                      className="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl shrink-0"
+                    >
+                      <FolderPlus className="w-3.5 h-3.5" />
+                      <span>{busyAction === 'ensure-slots' ? 'Adding...' : '+ Add ID Photo Slots'}</span>
+                    </button>
+                  </div>
+                )}
 
-                  {/* Confirm Buttons (when not yet CONFIRMED / ONGOING) */}
-                  {currentStep <= 2 && (
-                    <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                      {blockers.length === 0 ? (
-                        <button
-                          type="button"
-                          disabled={busyAction !== null}
-                          onClick={() => handleConfirm(false)}
-                          className="flex-1 inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs py-3 px-4 rounded-xl shadow-md shadow-emerald-600/20 transition-all"
-                        >
-                          <ShieldCheck className="w-4 h-4" />
-                          <span>{busyAction === 'confirm' ? 'Confirming...' : '✓ Confirm Booking Now (Move to Ready for Pickup)'}</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={busyAction !== null}
-                          onClick={() => handleConfirm(true)}
-                          className="flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 px-4 rounded-xl transition-all"
-                        >
-                          <Sparkles className="w-4 h-4" />
-                          <span>
-                            {busyAction === 'confirm'
-                              ? 'Confirming...'
-                              : 'Confirm Booking Now (Verified via Messenger / In-Person)'}
-                          </span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
+                {/* Confirm Buttons (when not yet CONFIRMED / ONGOING / TERMINAL) */}
+                {!isTerminal && currentStep <= 2 && (
+                  <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    {blockers.length === 0 ? (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => handleConfirm(false)}
+                        className="flex-1 inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs py-3 px-4 rounded-xl shadow-md shadow-emerald-600/20 transition-all"
+                      >
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>{busyAction === 'confirm' ? 'Confirming...' : '✓ Confirm Booking Now (Move to Ready for Pickup)'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => handleConfirm(true)}
+                        className="flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 px-4 rounded-xl transition-all"
+                      >
+                        <Sparkles className="w-4 h-4" />
+                        <span>
+                          {busyAction === 'confirm'
+                            ? 'Confirming...'
+                            : 'Confirm Booking Now (Verified via Messenger / In-Person)'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* ============================================================ */}
               {/* STEP 3 & 4: PICKUP RELEASE OR RETURN COMPLETION              */}
