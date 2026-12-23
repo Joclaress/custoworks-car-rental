@@ -321,8 +321,81 @@ export const AdminUsersTab: React.FC = () => {
             No user accounts found matching your filter.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
+          <>
+            {/* Mobile Card View for User Accounts */}
+            <div className="md:hidden divide-y divide-slate-800/80">
+              {filteredUsers.map((u) => {
+                const isCurrent = currentAdmin?.id === u.id;
+                return (
+                  <div key={u.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
+                          u.role === 'ADMIN'
+                            ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
+                            : u.role === 'STAFF'
+                            ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                            : 'bg-slate-800 text-slate-300 border border-slate-700'
+                        }`}>
+                          {u.fullName.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-white text-sm truncate">{u.fullName}</span>
+                            {isCurrent && (
+                              <span className="bg-blue-500/20 text-blue-300 border border-blue-400/30 text-[9px] font-extrabold px-1.5 py-0.5 rounded">
+                                YOU
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-slate-400 text-[11px] font-mono truncate">{u.email}</p>
+                        </div>
+                      </div>
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0 ${
+                        u.role === 'ADMIN'
+                          ? 'bg-amber-400/20 text-amber-300 border-amber-400/30'
+                          : u.role === 'STAFF'
+                          ? 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+                          : 'bg-slate-800 text-slate-300 border-slate-700'
+                      }`}>
+                        {u.role}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-[11px] pt-1">
+                      <div className="text-slate-400">
+                        {u.phone ? <span className="font-mono text-slate-200">{u.phone}</span> : <span className="italic">No phone</span>}
+                        <span className="mx-1.5">·</span>
+                        <span className={u.isActive ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
+                          {u.isActive ? 'Active' : 'Suspended'}
+                        </span>
+                      </div>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(u)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-300 font-bold text-[11px]"
+                        >
+                          <Edit2 className="w-3 h-3" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isCurrent}
+                          onClick={() => setDeleteModalUser(u)}
+                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 disabled:opacity-30"
+                          title="Delete user account"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-300">
               <thead className="bg-slate-850/90 text-slate-400 uppercase tracking-wider font-extrabold text-[10px] border-b border-slate-800">
                 <tr>
                   <th className="py-3 px-4">User Details</th>
@@ -430,14 +503,15 @@ export const AdminUsersTab: React.FC = () => {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
       {/* CREATE USER MODAL */}
       {createModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-scaleIn">
-            <div className="bg-gradient-to-r from-brand-navy to-slate-900 p-5 text-white flex justify-between items-center">
+        <div className="fixed inset-0 z-[75] bg-slate-950/75 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92dvh] flex flex-col animate-scaleIn">
+            <div className="bg-gradient-to-r from-brand-navy to-slate-900 p-4 sm:p-5 text-white flex justify-between items-center shrink-0">
               <div className="flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-blue-400" />
                 <h3 className="font-bold text-base">Create Admin / Staff Account</h3>
@@ -447,7 +521,7 @@ export const AdminUsersTab: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleCreate} className="p-6 space-y-4 text-xs">
+            <form onSubmit={handleCreate} className="p-4 sm:p-6 safe-area-pb space-y-4 text-xs overflow-y-auto">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Full Name *</label>
                 <input
@@ -540,22 +614,22 @@ export const AdminUsersTab: React.FC = () => {
 
       {/* EDIT USER / RESET PASSWORD MODAL */}
       {editModalUser && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-scaleIn">
-            <div className="bg-slate-900 p-5 text-white flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <Edit2 className="w-5 h-5 text-amber-400" />
-                <div>
+        <div className="fixed inset-0 z-[75] bg-slate-950/75 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92dvh] flex flex-col animate-scaleIn">
+            <div className="bg-slate-900 p-4 sm:p-5 text-white flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <Edit2 className="w-5 h-5 text-amber-400 shrink-0" />
+                <div className="min-w-0">
                   <h3 className="font-bold text-base">Edit User Account</h3>
-                  <p className="text-[11px] text-slate-400">{editModalUser.email}</p>
+                  <p className="text-[11px] text-slate-400 truncate">{editModalUser.email}</p>
                 </div>
               </div>
-              <button onClick={() => setEditModalUser(null)} className="text-slate-400 hover:text-white">
+              <button onClick={() => setEditModalUser(null)} className="text-slate-400 hover:text-white shrink-0">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleUpdate} className="p-6 space-y-4 text-xs">
+            <form onSubmit={handleUpdate} className="p-4 sm:p-6 safe-area-pb space-y-4 text-xs overflow-y-auto">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Full Name</label>
                 <input

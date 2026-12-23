@@ -491,7 +491,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
           <button
             type="button"
             onClick={() => setShowFreeOnly((v) => !v)}
-            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all ${
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all ${
               showFreeOnly
                 ? 'bg-emerald-600 text-white border-emerald-400 shadow-sm shadow-emerald-600/25'
                 : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
@@ -1244,10 +1244,10 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                         : 'hover:bg-slate-800/50'
                     }`}
                   >
-                    {/* Date Number + Availability Pill */}
-                    <div className="flex items-center justify-between gap-1 w-full">
+                    {/* Date Number + Availability Pill (stacked cleanly on narrow phones so cells never collide) */}
+                    <div className="flex flex-col sm:flex-row items-center sm:justify-between gap-1 w-full">
                       <span
-                        className={`w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center ${
+                        className={`w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0 ${
                           today
                             ? 'bg-blue-600 text-white'
                             : isSelected
@@ -1260,7 +1260,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
 
                       {inMonth && summary.total > 0 && (
                         <span
-                          className={`text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                          className={`text-[9px] sm:text-[10px] font-extrabold px-1 sm:px-1.5 py-0.5 rounded-full leading-none tabular-nums ${
                             summary.available.length === summary.total
                               ? 'bg-emerald-500/15 text-emerald-300'
                               : summary.available.length > 0

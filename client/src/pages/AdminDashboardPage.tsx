@@ -1702,11 +1702,52 @@ export const AdminDashboardPage: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <div className="sm:hidden px-3.5 py-1.5 bg-slate-800/80 border-b border-slate-700/60 text-[10px] text-slate-300 font-semibold flex items-center justify-between">
-                    <span>📱 Ledger Table</span>
-                    <span className="text-emerald-400">👈 Swipe to view details & actions 👉</span>
+                <>
+                  {/* Mobile Card View for Offline Trips */}
+                  <div className="sm:hidden divide-y divide-slate-800/80">
+                    {manualRevenues.map((trip) => {
+                      const totalExp = (trip.driverFee || 0) + (trip.fuelFee || 0) + (trip.tollOtherFee || 0);
+                      return (
+                        <div key={trip.id} className="p-4 space-y-2.5 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="font-mono text-[10px] text-slate-400 block">{trip.date}</span>
+                              <p className="font-bold text-white truncate">{trip.title}</p>
+                              <p className="text-[11px] text-slate-400 truncate">
+                                {trip.vehicleName} · {trip.clientName}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteManualTrip(trip.id, trip.title)}
+                              title="Delete entry"
+                              className="p-2 text-slate-400 hover:text-rose-400 bg-slate-800/80 rounded-xl shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 bg-slate-950/60 border border-slate-800/80 rounded-xl p-2.5">
+                            <div>
+                              <span className="text-[9px] uppercase font-bold text-slate-500 block">Gross</span>
+                              <span className="font-mono font-bold text-white">{formatPeso(trip.grossAmount)}</span>
+                            </div>
+                            <div>
+                              <span className="text-[9px] uppercase font-bold text-slate-500 block">Expenses</span>
+                              <span className="font-mono font-bold text-amber-300">
+                                {formatPeso(totalExp + (trip.isTieUp ? trip.tieUpAmount || 0 : 0))}
+                              </span>
+                            </div>
+                            <div className="text-right">
+                              <span className="text-[9px] uppercase font-bold text-slate-500 block">Net Profit</span>
+                              <span className="font-mono font-extrabold text-emerald-400">{formatPeso(trip.netAmount)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
+
+                  <div className="hidden sm:block overflow-x-auto">
                   <table className="w-full text-left text-xs min-w-[750px]">
                     <thead className="bg-slate-850 border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
                       <tr>
@@ -1807,6 +1848,7 @@ export const AdminDashboardPage: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </div>
 
@@ -2185,27 +2227,78 @@ export const AdminDashboardPage: React.FC = () => {
 
             {/* Matrix Input Table */}
             <div className="bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl overflow-hidden">
-              {/* Mobile Card View for Recent Bookings */}
+              {/* Mobile Card View for Rate Matrix */}
               <div className="sm:hidden divide-y divide-slate-800/80">
-                {recentBookings.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => openViewBookingModal(b)}
-                    className="w-full text-left p-3.5 hover:bg-slate-800/40 transition-colors space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-extrabold text-blue-400">#{b.reference}</span>
-                      <StatusBadge status={b.status} />
+                {matrixDestinations.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-400">
+                    Select a vehicle above to edit destination rates.
+                  </div>
+                ) : (
+                  matrixDestinations.map((d) => (
+                    <div key={d.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-extrabold text-white truncate">{d.name}</p>
+                          {d.description && (
+                            <p className="text-[11px] text-slate-400 line-clamp-1">{d.description}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteDestination(d.id, d.name)}
+                          title={`Delete "${d.name}"`}
+                          className="p-1.5 text-slate-400 hover:text-rose-400 bg-slate-800/80 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      {(['SELF_DRIVE', 'WITH_DRIVER'] as const).map((rType) => (
+                        <div key={rType} className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3 space-y-2">
+                          <p
+                            className={`text-[11px] font-extrabold uppercase tracking-wider ${
+                              rType === 'SELF_DRIVE' ? 'text-emerald-400' : 'text-blue-400'
+                            }`}
+                          >
+                            {rType === 'SELF_DRIVE' ? 'Self-Drive Rates' : 'With Driver Rates'}
+                          </p>
+                          <div className="grid grid-cols-2 gap-2">
+                            {(
+                              [
+                                { dur: 'HOURS_12', label: '12 Hours' },
+                                { dur: 'HOURS_24', label: '24 Hours / Day' },
+                                { dur: 'WEEKLY', label: 'Weekly / Day' },
+                                { dur: 'MONTHLY', label: 'Monthly / Day' },
+                              ] as const
+                            ).map(({ dur, label }) => {
+                              const key = `${d.id}_${rType}_${dur}`;
+                              return (
+                                <div key={dur}>
+                                  <label className="block text-[10px] font-bold text-slate-400 mb-1">{label}</label>
+                                  <div className="relative">
+                                    <span className="absolute left-2.5 top-2 text-slate-400 text-xs">₱</span>
+                                    <input
+                                      type="number"
+                                      value={editingRates[key] !== null && editingRates[key] !== undefined ? editingRates[key]! : ''}
+                                      onChange={(e) =>
+                                        setEditingRates((prev) => ({
+                                          ...prev,
+                                          [key]: e.target.value === '' ? null : Number(e.target.value),
+                                        }))
+                                      }
+                                      placeholder="N/A"
+                                      className="w-full pl-6 pr-2 py-1.5 bg-slate-800 border border-slate-700 text-white font-bold rounded-lg text-xs focus:outline-none focus:border-blue-500"
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                    <p className="text-xs font-bold text-white truncate">
-                      {b.customerName} · {b.vehicle?.name}
-                    </p>
-                    <p className="text-[11px] text-slate-400 truncate">
-                      {formatDate(b.pickupAt)} · {b.destination?.name || 'Naga City'}
-                    </p>
-                  </button>
-                ))}
+                  ))
+                )}
               </div>
 
               <div className="hidden sm:block overflow-x-auto">
@@ -2693,9 +2786,9 @@ export const AdminDashboardPage: React.FC = () => {
                                   <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-mono text-slate-400">
                                     <span>Type: <strong className="text-white">{aiScan?.documentTypeDetected || req.name}</strong></span>
                                     {aiScan?.extractedNumber && (
-                                      <span>ID #: <strong className="text-slate-900">{aiScan.extractedNumber}</strong></span>
+                                      <span>ID #: <strong className="text-white">{aiScan.extractedNumber}</strong></span>
                                     )}
-                                    <span>Expiry: <strong className="text-emerald-700">{aiScan?.extractedExpiry || 'Unexpired'}</strong></span>
+                                    <span>Expiry: <strong className="text-emerald-300">{aiScan?.extractedExpiry || 'Unexpired'}</strong></span>
                                   </div>
                                 </div>
 
@@ -2793,8 +2886,8 @@ export const AdminDashboardPage: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 text-xs shadow-sm">
-                    Select a reservation from the left queue to inspect and verify requirement documents.
+                  <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-10 text-center text-slate-400 text-xs shadow-sm">
+                    Select a reservation from the queue to inspect and verify requirement documents.
                   </div>
                 )}
               </div>
@@ -3145,10 +3238,10 @@ export const AdminDashboardPage: React.FC = () => {
         }}
       />
 
-  {/* View Receipt Proof Modal / Lightbox */}
+      {/* View Receipt Proof Modal / Lightbox */}
       {viewingReceiptPayment && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 text-xs shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-6 safe-area-pb space-y-4 text-xs shadow-2xl border border-slate-200 max-h-[92dvh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-extrabold text-base text-slate-900">
@@ -3292,8 +3385,8 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* View Requirement Document Modal / Lightbox */}
       {viewingRequirementDoc && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 rounded-3xl max-w-3xl w-full p-6 space-y-4 text-xs shadow-2xl border border-slate-800 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+          <div className="bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-3xl w-full p-4 sm:p-6 safe-area-pb space-y-4 text-xs shadow-2xl border border-slate-800 max-h-[92dvh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-slate-800 pb-3">
               <div>
                 <h3 className="font-extrabold text-base text-white">
@@ -3368,8 +3461,8 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Payment Method Add / Edit Modal */}
       {pmModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-2xl max-w-lg w-full p-6 space-y-4 text-xs shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[75] bg-black/70 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+          <div className="bg-white text-slate-900 rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-4 sm:p-6 safe-area-pb space-y-4 text-xs shadow-2xl border border-slate-200 max-h-[92dvh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-bold text-base text-slate-900">
@@ -3532,8 +3625,8 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Maintenance Block Modal */}
       {blockModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-2xl max-w-md w-full p-6 space-y-4 text-xs shadow-xl">
+        <div className="fixed inset-0 z-[75] bg-black/70 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+          <div className="bg-white text-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 safe-area-pb space-y-4 text-xs shadow-xl max-h-[92dvh] overflow-y-auto">
             <h3 className="font-bold text-base text-slate-900">Schedule Vehicle Maintenance Block</h3>
             <form onSubmit={handleCreateBlock} className="space-y-3">
               <div>
@@ -3603,8 +3696,8 @@ export const AdminDashboardPage: React.FC = () => {
       )}
       {/* Add Vehicle Modal */}
       {addVehicleModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white text-slate-900 rounded-3xl max-w-lg w-full p-6 space-y-4 text-xs shadow-2xl my-8">
+        <div className="fixed inset-0 z-[75] bg-black/70 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+          <div className="bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-6 safe-area-pb space-y-4 text-xs shadow-2xl max-h-[92dvh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-extrabold text-base text-slate-900">Add New Rental Vehicle</h3>
@@ -3780,8 +3873,8 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Add Destination Modal */}
       {addDestModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-3xl max-w-md w-full p-6 space-y-4 text-xs shadow-2xl">
+        <div className="fixed inset-0 z-[75] bg-black/70 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+          <div className="bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 sm:p-6 safe-area-pb space-y-4 text-xs shadow-2xl max-h-[92dvh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-extrabold text-base text-slate-900">Add New Destination</h3>
@@ -3843,8 +3936,8 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Additional Fee Modal (Add / Edit) */}
       {feeModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-2xl max-w-md w-full p-6 space-y-4 text-xs shadow-xl animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-[75] bg-black/70 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+          <div className="bg-white text-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 safe-area-pb space-y-4 text-xs shadow-xl max-h-[92dvh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-bold text-base text-slate-900">
@@ -3926,8 +4019,8 @@ export const AdminDashboardPage: React.FC = () => {
       {releaseModalBooking && (() => {
         const fin = getBookingFinancials(releaseModalBooking);
         return (
-          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white text-slate-900 rounded-3xl max-w-xl w-full p-6 space-y-5 text-xs shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+          <div className="fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+            <div className="bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl max-w-xl w-full p-4 sm:p-6 safe-area-pb space-y-4 sm:space-y-5 text-xs shadow-2xl border border-slate-200 max-h-[92dvh] overflow-y-auto">
               <div className="flex justify-between items-start border-b border-slate-100 pb-3">
                 <div>
                   <div className="flex items-center gap-2">
@@ -3952,16 +4045,16 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
 
               {/* Vehicle & Customer Summary */}
-              <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-[11px]">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-[11px]">
+                <div className="min-w-0">
                   <span className="text-slate-400 uppercase font-bold text-[9px] block">Vehicle</span>
-                  <span className="font-bold text-slate-800 text-xs block">{releaseModalBooking.vehicle?.name}</span>
+                  <span className="font-bold text-slate-800 text-xs block truncate">{releaseModalBooking.vehicle?.name}</span>
                   <span className="text-slate-500 text-[10px]">{releaseModalBooking.vehicle?.plateNumber}</span>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-slate-400 uppercase font-bold text-[9px] block">Customer Phone</span>
-                  <span className="font-bold text-slate-800 text-xs block">{releaseModalBooking.customerPhone}</span>
-                  <span className="text-slate-500 text-[10px]">{releaseModalBooking.customerEmail}</span>
+                  <span className="font-bold text-slate-800 text-xs block truncate">{releaseModalBooking.customerPhone}</span>
+                  <span className="text-slate-500 text-[10px] block truncate">{releaseModalBooking.customerEmail}</span>
                 </div>
               </div>
 
@@ -4196,19 +4289,19 @@ export const AdminDashboardPage: React.FC = () => {
                   </label>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={() => setReleaseModalBooking(null)}
                     disabled={isSubmittingRelease}
-                    className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-bold"
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-bold"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingRelease}
-                    className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md flex items-center gap-2 transition-colors disabled:opacity-50"
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                   >
                     <KeyRound className="w-4 h-4" />
                     <span>
@@ -4228,8 +4321,8 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* 2. Vehicle Return & Rental Completion Modal */}
       {completeModalBooking && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-3xl max-w-xl w-full p-6 space-y-5 text-xs shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+          <div className="bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl max-w-xl w-full p-4 sm:p-6 safe-area-pb space-y-4 sm:space-y-5 text-xs shadow-2xl border border-slate-200 max-h-[92dvh] overflow-y-auto">
             <div className="flex justify-between items-start border-b border-slate-100 pb-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -4363,19 +4456,19 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setCompleteModalBooking(null)}
                   disabled={isSubmittingComplete}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-bold"
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-bold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingComplete}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md flex items-center gap-2 transition-colors disabled:opacity-50"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                 >
                   <CheckCircle className="w-4 h-4" />
                   <span>
@@ -4394,8 +4487,8 @@ export const AdminDashboardPage: React.FC = () => {
       {viewBookingModal && (() => {
         const fin = getBookingFinancials(viewBookingModal);
         return (
-          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white text-slate-900 rounded-3xl max-w-2xl w-full p-6 space-y-5 text-xs shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+          <div className="fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+            <div className="bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-6 safe-area-pb space-y-4 sm:space-y-5 text-xs shadow-2xl border border-slate-200 max-h-[92dvh] overflow-y-auto">
               <div className="flex justify-between items-start border-b border-slate-100 pb-3">
                 <div>
                   <div className="flex items-center gap-2">
@@ -4627,8 +4720,8 @@ export const AdminDashboardPage: React.FC = () => {
         const netCustoworks = Math.max(0, gross - totalExpenses - tieUpAmount);
 
         return (
-          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white text-slate-900 rounded-3xl max-w-2xl w-full p-6 space-y-5 text-xs shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+          <div className="fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+            <div className="bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-6 safe-area-pb space-y-4 sm:space-y-5 text-xs shadow-2xl border border-slate-200 max-h-[92dvh] overflow-y-auto">
               <div className="flex justify-between items-start border-b border-slate-100 pb-3">
                 <div>
                   <div className="flex items-center gap-2">

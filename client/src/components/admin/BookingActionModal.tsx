@@ -269,7 +269,7 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[70] bg-slate-950/85 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
-      <div className="bg-[#0e1525] border border-slate-800 rounded-t-3xl sm:rounded-3xl w-full max-w-3xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="bg-[#0e1525] border border-slate-800 rounded-t-3xl sm:rounded-3xl w-full max-w-3xl max-h-[92dvh] sm:max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Sticky Header */}
         <div className="px-5 py-4 border-b border-slate-800 bg-[#0b1220] flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
