@@ -80,13 +80,40 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
   const [currentMonth, setCurrentMonth] = useState<Date>(() => startOfMonth(new Date()));
   const [selectedDay, setSelectedDay] = useState<Date>(() => startOfDay(new Date()));
   const [mobileDayFilter, setMobileDayFilter] = useState<'ALL' | 'AVAILABLE' | 'ONGOING' | 'BOOKED'>('ALL');
+  const [selectedModelFilter, setSelectedModelFilter] = useState<string>('ALL');
+  const [showFreeOnly, setShowFreeOnly] = useState<boolean>(false);
 
-  const visibleVehicles = useMemo(() => {
+  const getModelGroupLabel = (v: Vehicle) => {
+    const raw = (v.model || v.name || 'Other').replace(/\s*\(Unit\s*#?\d+\)\s*$/i, '').trim();
+    const low = raw.toLowerCase();
+    if (low.includes('mirage')) return 'Mirage G4';
+    if (low.includes('vios')) return 'Vios 2025';
+    if (low.includes('xpander')) return 'Xpander';
+    if (low.includes('innova')) return 'Innova';
+    if (low.includes('nv350') || low.includes('urvan')) return 'NV350 Van';
+    return raw;
+  };
+
+  // Compact, zero-truncation display label so Unit #1/#2/#3/#4 are ALWAYS clearly readable
+  const formatShortUnitName = (v: Vehicle) => {
+    const group = getModelGroupLabel(v);
+    const siblings = vehicles.filter((other) => getModelGroupLabel(other) === group);
+    const match = (v.name || '').match(/unit\s*#?\s*(\d+)/i);
+    if (match) return `${group} · Unit #${match[1]}`;
+    if (siblings.length > 1) return `${group} · Unit #1`;
+    return `${group} ${v.transmission || ''}`.trim();
+  };
+
+  const baseVehicles = useMemo(() => {
+    let list = vehicles;
     if (selectedVehicleId) {
-      return vehicles.filter((v) => v.id === selectedVehicleId);
+      list = list.filter((v) => v.id === selectedVehicleId);
     }
-    return vehicles;
-  }, [vehicles, selectedVehicleId]);
+    if (selectedModelFilter !== 'ALL') {
+      list = list.filter((v) => getModelGroupLabel(v) === selectedModelFilter);
+    }
+    return list;
+  }, [vehicles, selectedVehicleId, selectedModelFilter]);
 
   const activeEvents = useMemo(() => {
     return events.filter((ev) => {
@@ -103,10 +130,16 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
     ev.extendedProps?.type === 'BLOCK' ||
     (ev.state || ev.extendedProps?.state) === 'MAINTENANCE';
 
-  // Find ALL active events for a specific vehicle on a specific calendar day, sorted chronologically
+  const isOngoingEvent = (ev: AdminCalendarEvent) =>
+    ev.extendedProps?.status === 'ONGOING' ||
+    ev.state === 'ONGOING' ||
+    ev.extendedProps?.state === 'ONGOING';
+
+  // Find ALL active events for a specific vehicle on a specific calendar day, sorted chronologically.
+  // Deduplicates overlapping maintenance blocks so a car never shows stacked duplicate "Scheduled Maintenance" bars.
   const getVehicleDayEvents = (vehicle: Vehicle, day: Date) => {
     const dStart = startOfDay(day);
-    return activeEvents
+    const matched = activeEvents
       .filter((ev) => {
         if (getEventVehicleId(ev) !== vehicle.id) return false;
         const s = startOfDay(new Date(ev.start));
@@ -116,12 +149,123 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
         return false;
       })
       .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+
+    const bookings = matched.filter((ev) => !isMaintenanceEvent(ev));
+    const maints = matched.filter(isMaintenanceEvent);
+    if (bookings.length > 0) return bookings;
+    return maints.length > 0 ? [maints[0]] : [];
   };
 
-  const isOngoingEvent = (ev: AdminCalendarEvent) =>
-    ev.extendedProps?.status === 'ONGOING' ||
-    ev.state === 'ONGOING' ||
-    ev.extendedProps?.state === 'ONGOING';
+  // Answers in 1 glance: "Free Now?" or "Free Dec 26, 9:00 AM?" for every single vehicle!
+  const getVehicleNextFreeBadge = (vehicle: Vehicle) => {
+    if (vehicle.status === 'MAINTENANCE' || vehicle.status === 'UNAVAILABLE') {
+      return { tone: 'amber' as const, text: 'In Maintenance' };
+    }
+    const now = new Date();
+    const vehEvents = activeEvents
+      .filter((ev) => getEventVehicleId(ev) === vehicle.id)
+      .map((ev) => ({
+        ev,
+        start: new Date(ev.start),
+        end: new Date(ev.end),
+      }))
+      .filter((x) => !Number.isNaN(x.start.getTime()) && !Number.isNaN(x.end.getTime()) && x.end.getTime() > now.getTime())
+      .sort((a, b) => a.start.getTime() - b.start.getTime());
+
+    // Check if currently busy (any event whose start <= now < end)
+    let cursor = now;
+    let busyNow = false;
+    let busyKind: 'ONGOING' | 'MAINTENANCE' | 'BOOKED' = 'BOOKED';
+
+    for (const item of vehEvents) {
+      if (item.start.getTime() <= cursor.getTime() + 60 * 60_000) {
+        if (!busyNow) {
+          busyNow = true;
+          busyKind = isOngoingEvent(item.ev)
+            ? 'ONGOING'
+            : isMaintenanceEvent(item.ev)
+            ? 'MAINTENANCE'
+            : 'BOOKED';
+        }
+        if (item.end.getTime() > cursor.getTime()) {
+          cursor = item.end;
+        }
+      } else {
+        break;
+      }
+    }
+
+    if (!busyNow) {
+      const nextEv = vehEvents[0];
+      if (!nextEv) return { tone: 'emerald' as const, text: 'Free Now' };
+      const sameDay = isSameDay(nextEv.start, now);
+      return {
+        tone: 'emerald' as const,
+        text: sameDay
+          ? `Free until ${format(nextEv.start, 'h:mm a')}`
+          : `Free until ${format(nextEv.start, 'MMM d')}`,
+      };
+    }
+
+    const freeWhen = isToday(cursor)
+      ? `Free today ${format(cursor, 'h:mm a')}`
+      : `Free ${format(cursor, 'MMM d, h:mm a')}`;
+    if (busyKind === 'ONGOING') return { tone: 'purple' as const, text: `On Road · ${freeWhen}` };
+    if (busyKind === 'MAINTENANCE') return { tone: 'amber' as const, text: `Maint · Free ${format(cursor, 'MMM d')}` };
+    return { tone: 'rose' as const, text: freeWhen };
+  };
+
+  // Filter rows when "Free Only" toggle is active (checks selectedDay availability including return-day availability)
+  const visibleVehicles = useMemo(() => {
+    if (!showFreeOnly) return baseVehicles;
+    return baseVehicles.filter((v) => {
+      if (v.status === 'MAINTENANCE' || v.status === 'UNAVAILABLE') return false;
+      const dayEvs = getVehicleDayEvents(v, selectedDay);
+      if (dayEvs.length === 0) return true;
+      // Also consider a unit free later that day if its last event ends on selectedDay (and isn't maintenance)
+      const lastEv = dayEvs[dayEvs.length - 1];
+      return !isMaintenanceEvent(lastEv) && isSameDay(new Date(lastEv.end), selectedDay);
+    });
+  }, [baseVehicles, showFreeOnly, selectedDay, activeEvents]);
+
+  // Model-grouped availability summary for the selected date ("What's Available on [selectedDay]?")
+  const selectedDayModelSummary = useMemo(() => {
+    const groups = Array.from(new Set(vehicles.map(getModelGroupLabel)));
+    return groups.map((group) => {
+      const units = vehicles.filter((v) => getModelGroupLabel(v) === group);
+      let freeAllDay = 0;
+      let freeAfterReturn = 0;
+      let nextFreeHint: string | null = null;
+
+      units.forEach((v) => {
+        if (v.status === 'MAINTENANCE' || v.status === 'UNAVAILABLE') return;
+        const dayEvs = getVehicleDayEvents(v, selectedDay);
+        if (dayEvs.length === 0) {
+          freeAllDay++;
+        } else {
+          const lastEv = dayEvs[dayEvs.length - 1];
+          if (!isMaintenanceEvent(lastEv) && isSameDay(new Date(lastEv.end), selectedDay)) {
+            freeAfterReturn++;
+          }
+        }
+      });
+
+      if (freeAllDay === 0 && freeAfterReturn === 0) {
+        // Find earliest next free across units of this model
+        const badges = units.map((v) => getVehicleNextFreeBadge(v));
+        const firstFreeText = badges.find((b) => b.text.includes('Free'))?.text;
+        nextFreeHint = firstFreeText || 'Full';
+      }
+
+      return {
+        group,
+        total: units.length,
+        freeAllDay,
+        freeAfterReturn,
+        nextFreeHint,
+      };
+    });
+  }, [vehicles, selectedDay, activeEvents]);
 
   const getReturnUrgency = (ev: AdminCalendarEvent): 'OVERDUE' | 'DUE_SOON' | 'RETURNING_TODAY' | null => {
     if (isMaintenanceEvent(ev)) return null;
@@ -333,12 +477,29 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
             </button>
           </div>
 
+          {/* Free Only Quick Filter Toggle */}
+          <button
+            type="button"
+            onClick={() => setShowFreeOnly((v) => !v)}
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all ${
+              showFreeOnly
+                ? 'bg-emerald-600 text-white border-emerald-400 shadow-sm shadow-emerald-600/25'
+                : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+            }`}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>{showFreeOnly ? 'Showing Free Only ✓' : 'Show Free Only'}</span>
+          </button>
+
           {/* Vehicle Filter Dropdown */}
           {onSelectVehicleId && (
             <select
               value={selectedVehicleId}
-              onChange={(e) => onSelectVehicleId(e.target.value)}
-              className="w-full sm:w-auto bg-slate-900 border border-slate-700/90 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-blue-500 sm:max-w-[240px]"
+              onChange={(e) => {
+                onSelectVehicleId(e.target.value);
+                if (e.target.value) setSelectedModelFilter('ALL');
+              }}
+              className="w-full sm:w-auto bg-slate-900 border border-slate-700/90 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-blue-500 sm:max-w-[220px]"
             >
               <option value="">All Fleet Units ({vehicles.length})</option>
               {vehicles.map((v) => (
@@ -439,6 +600,70 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
               </button>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* INSTANT "WHAT'S AVAILABLE ON [SELECTED DAY]" MODEL SUMMARY BAR */}
+      <div className="px-3.5 sm:px-5 py-3 bg-[#090f1d] border-b border-slate-800/90 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-extrabold text-white">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              Available on {isToday(selectedDay) ? `Today (${format(selectedDay, 'MMM d')})` : format(selectedDay, 'EEE, MMM d')}:
+            </span>
+            <span className="text-[11px] text-slate-400 hidden sm:inline">
+              Tap any date column below to check another day, or tap a car model to filter
+            </span>
+          </div>
+          {selectedModelFilter !== 'ALL' && (
+            <button
+              type="button"
+              onClick={() => setSelectedModelFilter('ALL')}
+              className="text-[11px] font-bold text-blue-400 hover:underline"
+            >
+              Show All Models ✕
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 overflow-x-auto admin-scroll pb-0.5">
+          {selectedDayModelSummary.map((m) => {
+            const active = selectedModelFilter === m.group;
+            const hasFree = m.freeAllDay > 0 || m.freeAfterReturn > 0;
+            return (
+              <button
+                key={m.group}
+                type="button"
+                onClick={() => setSelectedModelFilter(active ? 'ALL' : m.group)}
+                className={`shrink-0 rounded-xl border px-3 py-2 text-left transition-all flex items-center gap-2.5 ${
+                  active
+                    ? 'bg-blue-600/25 border-blue-400 ring-1 ring-blue-400/40'
+                    : hasFree
+                    ? 'bg-emerald-500/[0.07] border-emerald-500/30 hover:border-emerald-400/60'
+                    : 'bg-slate-900/80 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <div>
+                  <p className="text-[11px] font-extrabold text-white leading-tight">{m.group}</p>
+                  <p
+                    className={`text-[10px] font-bold mt-0.5 ${
+                      m.freeAllDay > 0
+                        ? 'text-emerald-300'
+                        : m.freeAfterReturn > 0
+                        ? 'text-amber-300'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {m.freeAllDay > 0
+                      ? `${m.freeAllDay}/${m.total} Free${m.freeAfterReturn > 0 ? ` (+${m.freeAfterReturn} after ret)` : ''}`
+                      : m.freeAfterReturn > 0
+                      ? `${m.freeAfterReturn} Free after return`
+                      : m.nextFreeHint}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -786,21 +1011,46 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                 <tbody className="divide-y divide-slate-800/80">
                   {visibleVehicles.map((vehicle) => {
                     const isPermMaint = vehicle.status === 'MAINTENANCE' || vehicle.status === 'UNAVAILABLE';
+                    const nextFree = getVehicleNextFreeBadge(vehicle);
+                    const shortName = formatShortUnitName(vehicle);
                     return (
                       <tr key={vehicle.id} className="hover:bg-slate-900/40 transition-colors">
-                        {/* Sticky Vehicle Column (Compact on Mobile, Spacious on Desktop) */}
-                        <td className="sticky left-0 z-10 bg-[#0e1525] px-2.5 sm:px-4 py-2.5 sm:py-3 border-r border-slate-800 align-middle">
-                          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                            <div className="hidden sm:flex w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-blue-400 items-center justify-center shrink-0">
+                        {/* Sticky Vehicle Column: Clear Unit # + Instant "Next Free" Answer */}
+                        <td className="sticky left-0 z-10 bg-[#0e1525] px-2.5 sm:px-3.5 py-2.5 sm:py-3 border-r border-slate-800 align-middle">
+                          <div className="flex items-start gap-2 min-w-0">
+                            <div
+                              className={`hidden sm:flex w-8 h-8 rounded-lg border items-center justify-center shrink-0 mt-0.5 ${
+                                nextFree.tone === 'emerald'
+                                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                                  : nextFree.tone === 'purple'
+                                  ? 'bg-purple-500/15 border-purple-500/30 text-purple-400'
+                                  : nextFree.tone === 'amber'
+                                  ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                                  : 'bg-rose-500/15 border-rose-500/30 text-rose-400'
+                              }`}
+                            >
                               <Car className="w-4 h-4" />
                             </div>
-                            <div className="min-w-0">
-                              <p className="text-[11px] sm:text-xs font-extrabold text-white truncate max-w-[112px] sm:max-w-[140px]" title={vehicle.name}>
-                                {vehicle.name}
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="text-[11px] sm:text-xs font-extrabold text-white truncate max-w-[116px] sm:max-w-[160px]" title={vehicle.name}>
+                                {shortName}
                               </p>
-                              <p className="text-[9px] sm:text-[10px] font-mono text-slate-400 truncate max-w-[112px] sm:max-w-[140px]">
-                                {vehicle.plateNumber || 'No Plate'} · {vehicle.transmission}
+                              <p className="text-[9px] sm:text-[10px] font-mono text-slate-400 truncate max-w-[116px] sm:max-w-[160px]">
+                                {vehicle.plateNumber || 'No Plate'}
                               </p>
+                              <span
+                                className={`inline-block text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.5 rounded-md truncate max-w-[116px] sm:max-w-[162px] ${
+                                  nextFree.tone === 'emerald'
+                                    ? 'bg-emerald-500/15 text-emerald-300'
+                                    : nextFree.tone === 'purple'
+                                    ? 'bg-purple-500/20 text-purple-200'
+                                    : nextFree.tone === 'amber'
+                                    ? 'bg-amber-500/15 text-amber-300'
+                                    : 'bg-rose-500/15 text-rose-200'
+                                }`}
+                              >
+                                {nextFree.text}
+                              </span>
                             </div>
                           </div>
                         </td>
@@ -813,6 +1063,15 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
 
                           if (dayEvents.length > 0) {
                             const isTurnover = dayEvents.length > 1;
+                            const lastEv = dayEvents[dayEvents.length - 1];
+                            const lastEvEnd = new Date(lastEv.end);
+                            // Show "+ Free after <return time>" when a booking returns on this day and nothing follows yet
+                            const canBookAfterReturn =
+                              !isPast &&
+                              !isPermMaint &&
+                              !isMaintenanceEvent(lastEv) &&
+                              isSameDay(lastEvEnd, day) &&
+                              lastEvEnd.getHours() < 21;
                             return (
                               <td
                                 key={day.toISOString()}
@@ -841,7 +1100,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                                           'MMM d h:mm a'
                                         )})`}
                                         className={`w-full rounded-xl border px-2 ${
-                                          isTurnover ? 'py-1' : 'py-1.5'
+                                          isTurnover || canBookAfterReturn ? 'py-1' : 'py-1.5'
                                         } text-left transition-all flex flex-col gap-0.5 ${tone.bar} ${
                                           isOverdueToday
                                             ? 'ring-2 ring-amber-400'
@@ -863,6 +1122,20 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                                       </button>
                                     );
                                   })}
+
+                                  {canBookAfterReturn && onQuickBook && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedDay(day);
+                                        onQuickBook(vehicle.id, lastEvEnd);
+                                      }}
+                                      title={`Book ${shortName} starting after return at ${format(lastEvEnd, 'h:mm a')}`}
+                                      className="w-full rounded-lg border border-dashed border-emerald-500/45 bg-emerald-500/[0.08] hover:bg-emerald-500/20 text-emerald-300 px-1.5 py-1 text-[9px] font-extrabold text-center transition-colors truncate"
+                                    >
+                                      + Free after {format(lastEvEnd, 'h:mm a')}
+                                    </button>
+                                  )}
                                 </div>
                               </td>
                             );

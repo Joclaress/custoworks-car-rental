@@ -215,7 +215,9 @@ export const AdminCalendarAvailabilityPanel: React.FC<AdminCalendarAvailabilityP
     let endStr = checkEnd;
     if (prefillStart) {
       const s = new Date(prefillStart);
-      s.setHours(9, 0, 0, 0);
+      if (s.getHours() === 0 && s.getMinutes() === 0) {
+        s.setHours(9, 0, 0, 0);
+      }
       const e = addDays(s, 1);
       startStr = toLocalInput(s);
       endStr = toLocalInput(e);
