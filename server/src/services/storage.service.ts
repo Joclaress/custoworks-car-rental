@@ -148,6 +148,23 @@ async function readFromDb(visibility: 'public' | 'private', key: string): Promis
   }
 }
 
+/** Loads a private file buffer from local cache or Neon PostgreSQL `stored_files` (for AI Vision scanning). */
+export async function readPrivateFileBuffer(key: string): Promise<{ data: Buffer; mimeType: string } | null> {
+  const abs = path.resolve(localPrivateDir, key);
+  if (abs.startsWith(localPrivateDir) && fs.existsSync(abs)) {
+    try {
+      const data = await fs.promises.readFile(abs);
+      const ext = path.extname(key).toLowerCase();
+      const mimeType =
+        ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : ext === '.pdf' ? 'application/pdf' : 'image/jpeg';
+      return { data, mimeType };
+    } catch {
+      /* fall through to DB */
+    }
+  }
+  return readFromDb('private', key);
+}
+
 /** Express fallback for GET /uploads/public/* when local disk cache was cleared by a container restart. */
 export async function servePublicDbFallback(req: Request, res: Response, next: NextFunction) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();

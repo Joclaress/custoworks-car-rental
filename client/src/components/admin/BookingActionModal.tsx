@@ -70,6 +70,7 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
   const [editPickupAt, setEditPickupAt] = useState('');
   const [editReturnAt, setEditReturnAt] = useState('');
   const [editTotalAmount, setEditTotalAmount] = useState('');
+  const [aiResults, setAiResults] = useState<Record<string, any>>({});
 
   const loadBookingDetails = async (id: string) => {
     setLoading(true);
@@ -101,10 +102,12 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
     if (bookingId) {
       setSuccessMsg(null);
       setEditingSchedule(false);
+      setAiResults({});
       loadBookingDetails(bookingId);
     } else {
       setBooking(null);
       setEditingSchedule(false);
+      setAiResults({});
     }
   }, [bookingId]);
 
@@ -221,6 +224,21 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
       await refreshAll('ID photo upload slots added! You can now attach Driver’s License & ID photos.');
     } catch (err: any) {
       setError(err?.message || 'Failed to initialize ID photo slots.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleAiScanReq = async (reqId: string) => {
+    setBusyAction(`ai-${reqId}`);
+    setError(null);
+    try {
+      const res = await api.post<{ aiVerification: any }>(`/requirements/${reqId}/ai-verify`);
+      if (res?.aiVerification) {
+        setAiResults((prev) => ({ ...prev, [reqId]: res.aiVerification }));
+      }
+    } catch (err: any) {
+      setError(err?.message || 'AI ID scan could not be completed.');
     } finally {
       setBusyAction(null);
     }
@@ -639,6 +657,8 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                     {requirements.map((req: any) => {
                       const latestDoc = req.documents?.[0];
                       const isUploadingThis = busyAction === `upload-${req.id}`;
+                      const isScanningThis = busyAction === `ai-${req.id}`;
+                      const aiScan = aiResults[req.id];
                       return (
                         <div
                           key={req.id}
@@ -684,7 +704,44 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                                   >
                                     <Download className="w-3 h-3" /> Save Copy
                                   </a>
+                                  <button
+                                    type="button"
+                                    disabled={busyAction !== null}
+                                    onClick={() => handleAiScanReq(req.id)}
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 hover:text-amber-200 disabled:opacity-50"
+                                  >
+                                    <Sparkles className="w-3 h-3" />
+                                    <span>{isScanningThis ? 'Scanning...' : 'Scan ID with AI'}</span>
+                                  </button>
                                 </div>
+
+                                {aiScan && (
+                                  <div
+                                    className={`mt-2 p-2.5 rounded-lg border text-[11px] space-y-1 ${
+                                      aiScan.engine === 'GEMINI_VISION' && aiScan.verdict === 'LEGIT' && !aiScan.tamperingDetected && !aiScan.isExpired
+                                        ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
+                                        : aiScan.engine === 'GEMINI_VISION'
+                                        ? 'bg-rose-500/10 border-rose-500/40 text-rose-200'
+                                        : 'bg-amber-500/10 border-amber-500/35 text-amber-200'
+                                    }`}
+                                  >
+                                    <p className="font-extrabold">
+                                      {aiScan.engine === 'GEMINI_VISION'
+                                        ? aiScan.verdict === 'LEGIT'
+                                          ? `✓ Gemini AI: Looks Authentic (${aiScan.confidence}%)`
+                                          : `⚠ Gemini AI: ${aiScan.verdict} (${aiScan.confidence}%)`
+                                        : '⚠ Manual Review Required (AI Key Not Configured)'}
+                                    </p>
+                                    <p className="text-[10px] opacity-90 leading-snug">{aiScan.analysisSummary}</p>
+                                    {aiScan.engine === 'GEMINI_VISION' && (aiScan.extractedName || aiScan.extractedExpiry) && (
+                                      <p className="text-[10px] font-mono opacity-90">
+                                        {aiScan.extractedName ? `Name: ${aiScan.extractedName}${aiScan.nameMatchesCustomer ? ' ✓' : ' (Mismatch!)'}` : ''}
+                                        {aiScan.extractedName && aiScan.extractedExpiry ? ' · ' : ''}
+                                        {aiScan.extractedExpiry ? `Exp: ${aiScan.extractedExpiry}${aiScan.isExpired ? ' (EXPIRED!)' : ''}` : ''}
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             ) : (
                               <span className="text-[11px] text-slate-500 block">No photo uploaded yet</span>

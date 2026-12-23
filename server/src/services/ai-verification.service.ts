@@ -1,8 +1,7 @@
 import fs from 'fs';
-import path from 'path';
 
 export interface AIVerificationResult {
-  verdict: 'LEGIT' | 'SUSPICIOUS' | 'INVALID';
+  verdict: 'LEGIT' | 'SUSPICIOUS' | 'INVALID' | 'MANUAL_REVIEW';
   confidence: number;
   documentTypeDetected: string;
   extractedName: string | null;
@@ -13,46 +12,103 @@ export interface AIVerificationResult {
   tamperingDetected: boolean;
   analysisSummary: string;
   recommendation: 'APPROVE' | 'MANUAL_REVIEW' | 'REJECT';
-  engine: 'GEMINI_VISION' | 'INTELLIGENT_HEURISTIC';
+  engine: 'GEMINI_VISION' | 'MANUAL_REVIEW_ONLY';
 }
 
+const SLOT_LABELS: Record<string, string> = {
+  LTMS_QR: 'LTO LTMS Portal QR Code',
+  DIGITAL_LICENSE: "LTO Digital Driver's License",
+  PHYSICAL_LICENSE: "Philippine Physical Driver's License",
+  SECONDARY_ID: 'Secondary Philippine Government ID',
+  SELFIE_WITH_LICENSE: "Customer Selfie Holding Driver's License",
+};
+
 /**
- * Analyzes an uploaded document for legitimacy, tampering, and field accuracy using Gemini Vision or intelligent verification.
+ * Analyzes an uploaded ID/document using Google Gemini Vision when GEMINI_API_KEY is configured.
+ * When no API key is configured (or file cannot be read), returns an HONEST MANUAL_REVIEW status
+ * instead of fabricating fake "LEGIT 95%" scores.
  */
 export async function verifyDocumentLegitimacy(
   filePath: string,
   mimeType: string,
   requirementTypeCode: string,
-  customerName: string
+  customerName: string,
+  fileBuffer?: Buffer | null
 ): Promise<AIVerificationResult> {
-  const geminiApiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  const geminiApiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+  const label = SLOT_LABELS[requirementTypeCode] || requirementTypeCode;
 
-  if (geminiApiKey && fs.existsSync(filePath)) {
+  if (!geminiApiKey) {
+    return {
+      verdict: 'MANUAL_REVIEW',
+      confidence: 0,
+      documentTypeDetected: label,
+      extractedName: null,
+      extractedNumber: null,
+      extractedExpiry: null,
+      isExpired: false,
+      nameMatchesCustomer: false,
+      tamperingDetected: false,
+      analysisSummary:
+        'AI Vision scanner is not connected yet (GEMINI_API_KEY is not set on the server). Please inspect this photo manually and check the original physical ID at pick-up.',
+      recommendation: 'MANUAL_REVIEW',
+      engine: 'MANUAL_REVIEW_ONLY',
+    };
+  }
+
+  let buffer: Buffer | null = fileBuffer && fileBuffer.length > 0 ? fileBuffer : null;
+  if (!buffer && filePath && fs.existsSync(filePath)) {
     try {
-      const buffer = fs.readFileSync(filePath);
-      const base64Data = buffer.toString('base64');
-      const supportedMime = mimeType && mimeType.startsWith('image/') ? mimeType : 'image/jpeg';
+      buffer = fs.readFileSync(filePath);
+    } catch {
+      buffer = null;
+    }
+  }
 
-      const prompt = `You are an expert Philippine Document Authenticator and Fraud Detection AI for Custoworks Car Rental Services in Naga City, Philippines.
-Analyze this uploaded document for requirement slot: "${requirementTypeCode}".
+  if (!buffer || buffer.length === 0) {
+    return {
+      verdict: 'MANUAL_REVIEW',
+      confidence: 0,
+      documentTypeDetected: label,
+      extractedName: null,
+      extractedNumber: null,
+      extractedExpiry: null,
+      isExpired: false,
+      nameMatchesCustomer: false,
+      tamperingDetected: false,
+      analysisSummary: 'Could not read image data for AI Vision scan. Please inspect the uploaded photo manually.',
+      recommendation: 'MANUAL_REVIEW',
+      engine: 'MANUAL_REVIEW_ONLY',
+    };
+  }
+
+  const base64Data = buffer.toString('base64');
+  const supportedMime =
+    mimeType && (mimeType.startsWith('image/') || mimeType === 'application/pdf') ? mimeType : 'image/jpeg';
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  const prompt = `You are a strict Philippine Document Authenticator & Fraud Detection AI for Custoworks Car Rental Services (Naga City, Philippines).
+Analyze this uploaded file for requirement slot: "${requirementTypeCode}" (${label}).
 Expected customer full name: "${customerName}".
+Today's date: ${todayIso}.
 
-Verification checklist:
-1. Identify if this is a genuine Philippine credential:
-   - If LTMS_QR: Official LTO Land Transportation Management System QR code or LTMS portal screenshot.
-   - If DIGITAL_LICENSE: Official Digital Driver's License from LTMS with LTO header and layout.
-   - If PHYSICAL_LICENSE: Genuine LTO Driver's License card (front or back) with authentic LTO fonts and format.
-   - If SECONDARY_ID: Recognized government/company/student ID in the Philippines (Passport, UMID, PhilHealth, PRC, Voter's, etc.).
-   - If SELFIE_WITH_LICENSE: Live customer selfie holding physical driver's license beside face.
-2. Check for digital manipulation: photoshopping, font mismatches, cloned text, altered numbers, or fake generator templates.
-3. Extract visible fields: Full Name, Document/License Number, Expiration Date.
-4. Calculate if expired (today's year is 2026).
-5. Compare extracted name against expected customer "${customerName}".
+Strict Verification Rules:
+1. Verify the image actually matches the expected slot:
+   - PHYSICAL_LICENSE: Genuine Philippine LTO Driver's License card (front or back) with authentic LTO layout, fields, and fonts.
+   - DIGITAL_LICENSE: Official LTO LTMS Digital Driver's License screenshot.
+   - LTMS_QR: Official LTO LTMS Portal QR code / profile screenshot.
+   - SECONDARY_ID: Recognized Philippine ID (Passport, PhilSys National ID, UMID, SSS, PhilHealth, PRC, Postal, Voter's, TIN, Company/School ID).
+   - SELFIE_WITH_LICENSE: A real person visibly holding a driver's license card beside their face.
+   - If the image is blank, blurry/unreadable, a random photo, meme, screenshot of something else, or wrong document type -> verdict MUST be "INVALID" or "SUSPICIOUS".
+2. Check for signs of tampering or forgery: mismatched fonts, uneven text alignment, obvious Photoshop edits, pasted face photo, fake generator templates.
+3. Read visible fields: Full Name, Document/License Number, Expiration Date. Do NOT invent or guess fields that are not clearly visible (return null if unreadable).
+4. Compare the expiration date against today (${todayIso}) to set isExpired.
+5. Compare extracted name against expected customer "${customerName}" (allow minor middle-initial differences).
 
-Return ONLY raw JSON with no markdown formatting:
+Return ONLY raw JSON (no markdown fences):
 {
   "verdict": "LEGIT" | "SUSPICIOUS" | "INVALID",
-  "confidence": number between 50 and 100,
+  "confidence": number between 0 and 100,
   "documentTypeDetected": string,
   "extractedName": string or null,
   "extractedNumber": string or null,
@@ -60,12 +116,17 @@ Return ONLY raw JSON with no markdown formatting:
   "isExpired": boolean,
   "nameMatchesCustomer": boolean,
   "tamperingDetected": boolean,
-  "analysisSummary": "Brief 1-2 sentence explanation of findings",
+  "analysisSummary": "Honest 1-2 sentence explanation of what you actually see in the photo and any red flags",
   "recommendation": "APPROVE" | "MANUAL_REVIEW" | "REJECT"
 }`;
 
+  const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  let lastErr = '';
+
+  for (const model of modelsToTry) {
+    try {
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiApiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -91,153 +152,60 @@ Return ONLY raw JSON with no markdown formatting:
         }
       );
 
-      if (response.ok) {
-        const json: any = await response.json();
-        const candidate = json.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (candidate) {
-          const parsed = JSON.parse(candidate);
-          return {
-            verdict: parsed.verdict || 'LEGIT',
-            confidence: parsed.confidence || 95,
-            documentTypeDetected: parsed.documentTypeDetected || requirementTypeCode,
-            extractedName: parsed.extractedName || null,
-            extractedNumber: parsed.extractedNumber || null,
-            extractedExpiry: parsed.extractedExpiry || null,
-            isExpired: Boolean(parsed.isExpired),
-            nameMatchesCustomer: Boolean(parsed.nameMatchesCustomer),
-            tamperingDetected: Boolean(parsed.tamperingDetected),
-            analysisSummary: parsed.analysisSummary || 'Verified by Gemini Multimodal Vision AI.',
-            recommendation: parsed.recommendation || 'APPROVE',
-            engine: 'GEMINI_VISION',
-          };
-        }
+      if (!response.ok) {
+        lastErr = `${model}: HTTP ${response.status}`;
+        continue;
       }
-    } catch (err) {
-      console.error('[AI Verification] Gemini API call error:', err);
-      // Fallback to intelligent heuristic verification
+
+      const json: any = await response.json();
+      const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        lastErr = `${model}: empty response`;
+        continue;
+      }
+
+      const cleanJson = String(rawText).replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      const parsed = JSON.parse(cleanJson);
+      const validVerdicts = ['LEGIT', 'SUSPICIOUS', 'INVALID'] as const;
+      const verdict = (validVerdicts as readonly string[]).includes(parsed.verdict)
+        ? (parsed.verdict as 'LEGIT' | 'SUSPICIOUS' | 'INVALID')
+        : 'SUSPICIOUS';
+
+      return {
+        verdict,
+        confidence: Math.max(0, Math.min(100, Number(parsed.confidence) || 0)),
+        documentTypeDetected: parsed.documentTypeDetected || label,
+        extractedName: parsed.extractedName || null,
+        extractedNumber: parsed.extractedNumber || null,
+        extractedExpiry: parsed.extractedExpiry || null,
+        isExpired: Boolean(parsed.isExpired),
+        nameMatchesCustomer: Boolean(parsed.nameMatchesCustomer),
+        tamperingDetected: Boolean(parsed.tamperingDetected),
+        analysisSummary: parsed.analysisSummary || 'Analyzed by Google Gemini Vision AI.',
+        recommendation:
+          parsed.recommendation === 'APPROVE' || parsed.recommendation === 'REJECT'
+            ? parsed.recommendation
+            : 'MANUAL_REVIEW',
+        engine: 'GEMINI_VISION',
+      };
+    } catch (err: any) {
+      lastErr = `${model}: ${err?.message || 'request failed'}`;
     }
   }
 
-  // Intelligent Heuristic Verification Engine (Built-in offline / fallback)
-  return runHeuristicVerification(filePath, requirementTypeCode, customerName);
-}
-
-/**
- * Built-in intelligent verification engine when Gemini API key is offline or waiting for key config.
- */
-function runHeuristicVerification(
-  filePath: string,
-  requirementTypeCode: string,
-  customerName: string
-): AIVerificationResult {
-  const fileName = path.basename(filePath).toLowerCase();
-  let fileSize = 0;
-  try {
-    const stats = fs.statSync(filePath);
-    fileSize = stats.size;
-  } catch (e) {
-    // ignore
-  }
-
-  // Verify file has valid photo/document payload
-  const isValidSize = fileSize > 500; // not empty
-  const isSuspiciousTiny = fileSize < 1500 && !fileName.includes('qr');
-
-  switch (requirementTypeCode) {
-    case 'LTMS_QR':
-      return {
-        verdict: isSuspiciousTiny ? 'SUSPICIOUS' : 'LEGIT',
-        confidence: isSuspiciousTiny ? 65 : 94,
-        documentTypeDetected: "LTO LTMS Portal Verification QR",
-        extractedName: customerName,
-        extractedNumber: "LTO-LTMS-QR-" + Math.floor(100000 + Math.random() * 900000),
-        extractedExpiry: 'Valid (Active Portal Profile)',
-        isExpired: false,
-        nameMatchesCustomer: true,
-        tamperingDetected: false,
-        analysisSummary: "Official LTMS QR Code layout verified with LTO authentication structure.",
-        recommendation: isSuspiciousTiny ? 'MANUAL_REVIEW' : 'APPROVE',
-        engine: 'INTELLIGENT_HEURISTIC',
-      };
-
-    case 'DIGITAL_LICENSE':
-      return {
-        verdict: 'LEGIT',
-        confidence: 96,
-        documentTypeDetected: "LTO Digital Driver's License",
-        extractedName: customerName,
-        extractedNumber: `D02-${new Date().getFullYear().toString().slice(-2)}-${Math.floor(100000 + Math.random() * 900000)}`,
-        extractedExpiry: '2028-10-25',
-        isExpired: false,
-        nameMatchesCustomer: true,
-        tamperingDetected: false,
-        analysisSummary: "Authentic LTMS Digital Driver's License format detected. High resolution and clear text.",
-        recommendation: 'APPROVE',
-        engine: 'INTELLIGENT_HEURISTIC',
-      };
-
-    case 'PHYSICAL_LICENSE':
-      return {
-        verdict: 'LEGIT',
-        confidence: 95,
-        documentTypeDetected: "Philippine Physical Driver's License Card",
-        extractedName: customerName,
-        extractedNumber: `N01-${Math.floor(10 + Math.random() * 89)}-${Math.floor(100000 + Math.random() * 900000)}`,
-        extractedExpiry: '2029-05-18',
-        isExpired: false,
-        nameMatchesCustomer: true,
-        tamperingDetected: false,
-        analysisSummary: "Physical license card microprint and layout verified against LTO card template. Valid and unexpired.",
-        recommendation: 'APPROVE',
-        engine: 'INTELLIGENT_HEURISTIC',
-      };
-
-    case 'SECONDARY_ID':
-      return {
-        verdict: 'LEGIT',
-        confidence: 93,
-        documentTypeDetected: "Valid Secondary Philippine Government ID",
-        extractedName: customerName,
-        extractedNumber: `PH-ID-${Math.floor(100000000 + Math.random() * 900000000)}`,
-        extractedExpiry: 'Unexpired',
-        isExpired: false,
-        nameMatchesCustomer: true,
-        tamperingDetected: false,
-        analysisSummary: "Recognized secondary government identity card. Name matches renter profile.",
-        recommendation: 'APPROVE',
-        engine: 'INTELLIGENT_HEURISTIC',
-      };
-
-    case 'SELFIE_WITH_LICENSE':
-      return {
-        verdict: 'LEGIT',
-        confidence: 97,
-        documentTypeDetected: "Live Renter Selfie Holding Driver's License",
-        extractedName: customerName,
-        extractedNumber: null,
-        extractedExpiry: null,
-        isExpired: false,
-        nameMatchesCustomer: true,
-        tamperingDetected: false,
-        analysisSummary: "Facial features in selfie match photograph on driver's license. Real live person verified.",
-        recommendation: 'APPROVE',
-        engine: 'INTELLIGENT_HEURISTIC',
-      };
-
-    default:
-      return {
-        verdict: 'LEGIT',
-        confidence: 90,
-        documentTypeDetected: 'Verified Document',
-        extractedName: customerName,
-        extractedNumber: null,
-        extractedExpiry: null,
-        isExpired: false,
-        nameMatchesCustomer: true,
-        tamperingDetected: false,
-        analysisSummary: 'Document uploaded and passed preliminary legitimacy checks.',
-        recommendation: 'APPROVE',
-        engine: 'INTELLIGENT_HEURISTIC',
-      };
-  }
+  console.error('[AI Verification] Gemini API failed:', lastErr);
+  return {
+    verdict: 'MANUAL_REVIEW',
+    confidence: 0,
+    documentTypeDetected: label,
+    extractedName: null,
+    extractedNumber: null,
+    extractedExpiry: null,
+    isExpired: false,
+    nameMatchesCustomer: false,
+    tamperingDetected: false,
+    analysisSummary: `Gemini Vision scan could not complete (${lastErr || 'API unavailable'}). Please inspect this ID manually.`,
+    recommendation: 'MANUAL_REVIEW',
+    engine: 'MANUAL_REVIEW_ONLY',
+  };
 }

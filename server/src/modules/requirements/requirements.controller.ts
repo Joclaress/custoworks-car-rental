@@ -6,6 +6,7 @@ import { parse } from '../../middleware/error';
 import { audit } from '../../services/audit.service';
 import { notifyAdmin, notifyBooking } from '../../services/notification.service';
 import { ensureBookingRequirementSlots, reviewRequirement, uploadRequirementDocument } from '../../services/requirement.service';
+import { readPrivateFileBuffer } from '../../services/storage.service';
 import { verifyDocumentLegitimacy } from '../../services/ai-verification.service';
 import { requirementTypeSchema, reviewRequirementSchema, updateRequirementTypeSchema } from './requirements.schema';
 
@@ -102,12 +103,14 @@ export async function adminAiVerifyRequirement(req: Request, res: Response) {
 
   const localPrivateDir = path.resolve(process.cwd(), './uploads/private');
   const absPath = path.join(localPrivateDir, latestDoc.storageKey);
+  const storedFile = await readPrivateFileBuffer(latestDoc.storageKey);
 
   const aiResult = await verifyDocumentLegitimacy(
     absPath,
-    latestDoc.mimeType,
+    storedFile?.mimeType || latestDoc.mimeType,
     requirement.requirementType.code,
-    requirement.booking.customerName
+    requirement.booking.customerName,
+    storedFile?.data || null
   );
 
   await prisma.requirementReview.create({

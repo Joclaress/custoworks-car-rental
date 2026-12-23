@@ -113,8 +113,8 @@ describe('services/quotation.service generateQuotationPdfBuffer', () => {
   });
 });
 
-describe('services/ai-verification.service heuristic fallback', () => {
-  it('returns structured verification output for all Philippine document types when offline', async () => {
+describe('services/ai-verification.service honest manual-review fallback', () => {
+  it('returns honest MANUAL_REVIEW (never fake LEGIT) when GEMINI_API_KEY is not configured', async () => {
     const savedKey = process.env.GEMINI_API_KEY;
     const savedGoogleKey = process.env.GOOGLE_API_KEY;
     delete process.env.GEMINI_API_KEY;
@@ -123,9 +123,11 @@ describe('services/ai-verification.service heuristic fallback', () => {
     try {
       for (const code of ['LTMS_QR', 'DIGITAL_LICENSE', 'PHYSICAL_LICENSE', 'SECONDARY_ID', 'SELFIE_WITH_LICENSE']) {
         const res = await verifyDocumentLegitimacy('/nonexistent/sample-qr.jpg', 'image/jpeg', code, 'Juan Dela Cruz');
-        assert.equal(res.engine, 'INTELLIGENT_HEURISTIC');
-        assert.equal(res.extractedName, 'Juan Dela Cruz');
-        assert.ok(res.confidence >= 50 && res.confidence <= 100);
+        assert.equal(res.engine, 'MANUAL_REVIEW_ONLY');
+        assert.equal(res.verdict, 'MANUAL_REVIEW');
+        assert.equal(res.recommendation, 'MANUAL_REVIEW');
+        assert.equal(res.confidence, 0);
+        assert.equal(res.extractedNumber, null);
       }
     } finally {
       if (savedKey) process.env.GEMINI_API_KEY = savedKey;

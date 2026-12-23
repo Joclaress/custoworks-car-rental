@@ -37,12 +37,13 @@ export async function uploadRequirementDocument(
   const localPrivateDir = path.resolve(process.cwd(), './uploads/private');
   const absPath = path.join(localPrivateDir, stored.key);
 
-  // Run AI legitimacy and fraud detection check
+  // Run AI legitimacy and fraud detection check (passes in-memory buffer so DB-backed storage works directly)
   const aiResult = await verifyDocumentLegitimacy(
     absPath,
     file.mimetype,
     req.requirementType.code,
-    req.booking.customerName
+    req.booking.customerName,
+    file.buffer
   );
 
   const staffAutoApprove = user.isStaff;

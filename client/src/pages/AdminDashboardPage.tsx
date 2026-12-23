@@ -2762,35 +2762,89 @@ export const AdminDashboardPage: React.FC = () => {
                                   </div>
                                 </div>
 
-                                {/* AI Legitimacy Badge & Details */}
-                                <div className="p-3 bg-slate-800/70 border border-emerald-500/30 rounded-xl space-y-1.5 text-xs text-slate-200">
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-1.5">
-                                      <Sparkles className="w-4 h-4 text-emerald-400" />
-                                      <span className="font-black text-emerald-300">
-                                        {aiScan ? (aiScan.verdict === 'LEGIT' ? '✓ AI VERIFIED LEGITIMATE' : '⚠ AI FLAGGED FOR MANUAL REVIEW') : '✓ AI VERIFIED LEGITIMATE (Pre-Scan)'}
+                                {/* Honest AI Legitimacy Badge & Details (no fake 95% score!) */}
+                                {aiScan && aiScan.engine === 'GEMINI_VISION' ? (
+                                  <div
+                                    className={`p-3 rounded-xl space-y-1.5 text-xs text-slate-200 border ${
+                                      aiScan.verdict === 'LEGIT' && !aiScan.tamperingDetected && !aiScan.isExpired
+                                        ? 'bg-emerald-950/35 border-emerald-500/40'
+                                        : 'bg-rose-950/35 border-rose-500/45'
+                                    }`}
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <Sparkles
+                                          className={`w-4 h-4 ${
+                                            aiScan.verdict === 'LEGIT' ? 'text-emerald-400' : 'text-rose-400'
+                                          }`}
+                                        />
+                                        <span
+                                          className={`font-black ${
+                                            aiScan.verdict === 'LEGIT' ? 'text-emerald-300' : 'text-rose-300'
+                                          }`}
+                                        >
+                                          {aiScan.verdict === 'LEGIT'
+                                            ? '✓ GEMINI AI: LOOKS AUTHENTIC'
+                                            : aiScan.verdict === 'INVALID'
+                                            ? '✕ GEMINI AI: INVALID / FAKE OR WRONG PHOTO'
+                                            : '⚠ GEMINI AI: SUSPICIOUS — CHECK CAREFULLY'}
+                                        </span>
+                                        <span className="text-[10px] font-bold bg-slate-900/80 text-white border border-slate-700 px-1.5 py-0.5 rounded">
+                                          {aiScan.confidence}% Confidence
+                                        </span>
+                                      </div>
+                                      <span className="text-[10px] font-mono text-slate-400">Google Gemini Vision</span>
+                                    </div>
+
+                                    <p className="text-[11px] text-slate-200 leading-relaxed">{aiScan.analysisSummary}</p>
+
+                                    <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-mono text-slate-400">
+                                      <span>
+                                        Detected: <strong className="text-white">{aiScan.documentTypeDetected}</strong>
                                       </span>
-                                      <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.2 rounded">
-                                        {aiScan?.confidence || 95}% Match
+                                      {aiScan.extractedName && (
+                                        <span>
+                                          Name:{' '}
+                                          <strong className={aiScan.nameMatchesCustomer ? 'text-emerald-300' : 'text-amber-300'}>
+                                            {aiScan.extractedName} {aiScan.nameMatchesCustomer ? '✓' : '(Mismatch!)'}
+                                          </strong>
+                                        </span>
+                                      )}
+                                      {aiScan.extractedNumber && (
+                                        <span>
+                                          ID #: <strong className="text-white">{aiScan.extractedNumber}</strong>
+                                        </span>
+                                      )}
+                                      {aiScan.extractedExpiry && (
+                                        <span>
+                                          Expiry:{' '}
+                                          <strong className={aiScan.isExpired ? 'text-rose-400' : 'text-emerald-300'}>
+                                            {aiScan.extractedExpiry} {aiScan.isExpired ? '(EXPIRED!)' : ''}
+                                          </strong>
+                                        </span>
+                                      )}
+                                      {aiScan.tamperingDetected && (
+                                        <span className="text-rose-400 font-bold">⚠ Tampering / Edit Suspected</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="p-3 bg-slate-800/70 border border-amber-500/30 rounded-xl space-y-1 text-xs text-slate-200">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="font-bold text-amber-300 flex items-center gap-1.5">
+                                        <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                                        <span>Manual Review Required</span>
+                                      </span>
+                                      <span className="text-[10px] font-mono text-slate-400">
+                                        {aiScan ? 'AI Vision Offline' : 'Not Scanned Yet'}
                                       </span>
                                     </div>
-                                    <span className="text-[10px] font-mono text-slate-400">
-                                      {aiScan?.engine === 'GEMINI_VISION' ? 'Google Gemini 2.0 Flash' : 'AI LTO Engine'}
-                                    </span>
+                                    <p className="text-[11px] text-slate-300 leading-relaxed">
+                                      {aiScan?.analysisSummary ||
+                                        'Click "Run AI ID Scan" below to check with Google Gemini Vision (requires GEMINI_API_KEY on Render), and always verify the original physical ID at pick-up.'}
+                                    </p>
                                   </div>
-
-                                  <p className="text-[11px] text-slate-300 leading-relaxed">
-                                    {aiScan?.analysisSummary || "Official credential format verified. Clear typography, valid structure, and customer name match."}
-                                  </p>
-
-                                  <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-mono text-slate-400">
-                                    <span>Type: <strong className="text-white">{aiScan?.documentTypeDetected || req.name}</strong></span>
-                                    {aiScan?.extractedNumber && (
-                                      <span>ID #: <strong className="text-white">{aiScan.extractedNumber}</strong></span>
-                                    )}
-                                    <span>Expiry: <strong className="text-emerald-300">{aiScan?.extractedExpiry || 'Unexpired'}</strong></span>
-                                  </div>
-                                </div>
+                                )}
 
                                 {/* Review Actions */}
                                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -2798,10 +2852,10 @@ export const AdminDashboardPage: React.FC = () => {
                                     type="button"
                                     disabled={isScanning}
                                     onClick={() => handleRunAiScan(req.id)}
-                                    className="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-brand-blue hover:bg-blue-50 border border-blue-200 rounded-lg transition-colors disabled:opacity-50"
+                                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-blue-300 hover:text-white bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 rounded-lg transition-colors disabled:opacity-50"
                                   >
-                                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                                    <span>{isScanning ? 'Running AI Scan...' : 'Re-Run AI Legitimacy Scan'}</span>
+                                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                                    <span>{isScanning ? 'Scanning with Gemini AI...' : 'Run AI ID Scan'}</span>
                                   </button>
 
                                   <div className="flex items-center gap-2">
