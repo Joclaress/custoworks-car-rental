@@ -236,13 +236,20 @@ export async function deleteMaintenanceBlock(req: Request, res: Response) {
 }
 
 export async function adminDragReschedule(req: Request, res: Response) {
-  const { bookingId, pickupAt, returnAt } = req.body || {};
+  const { bookingId, pickupAt, returnAt, vehicleId, totalAmount } = req.body || {};
   if (!bookingId || !pickupAt || !returnAt) {
     throw AppError.badRequest('bookingId, pickupAt, and returnAt are required');
   }
 
+  const parsedTotal =
+    totalAmount !== undefined && totalAmount !== null && String(totalAmount).trim() !== ''
+      ? Number(totalAmount)
+      : undefined;
+
   const result = await rescheduleBooking(req.user!.id, bookingId, new Date(pickupAt), new Date(returnAt), {
     reprice: false,
+    vehicleId: typeof vehicleId === 'string' && vehicleId.trim() ? vehicleId.trim() : undefined,
+    totalAmount: Number.isFinite(parsedTotal) ? parsedTotal : undefined,
   });
 
   invalidateCache();
@@ -257,7 +264,9 @@ export async function adminDragReschedule(req: Request, res: Response) {
     req,
   });
 
-  await notifyBooking('BOOKING_RESCHEDULED', bookingId);
+  notifyBooking('BOOKING_RESCHEDULED', bookingId).catch((err) =>
+    console.warn('Reschedule customer notification failed:', err)
+  );
   res.json({ booking: result.after });
 }
 

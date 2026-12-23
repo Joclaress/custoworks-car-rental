@@ -60,6 +60,7 @@ interface AdminFleetCalendarProps {
   onSelectVehicleId?: (id: string) => void;
   onQuickBook?: (vehicleId: string, date: Date) => void;
   onOpenBookingById?: (bookingId: string) => void;
+  onDeleteMaintenanceBlock?: (blockId: string, label: string) => void;
 }
 
 type ViewMode = 'TIMELINE' | 'DAY_LIST' | 'MONTH';
@@ -73,6 +74,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
   onSelectVehicleId,
   onQuickBook,
   onOpenBookingById,
+  onDeleteMaintenanceBlock,
 }) => {
   const [viewMode, setViewMode] = useState<ViewMode>('TIMELINE');
   const [timelineStart, setTimelineStart] = useState<Date>(() => startOfDay(new Date()));
@@ -427,7 +429,15 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
   };
 
   const openBookingFromEvent = (ev?: AdminCalendarEvent) => {
-    if (!ev || isMaintenanceEvent(ev) || !onOpenBookingById) return;
+    if (!ev) return;
+    if (isMaintenanceEvent(ev)) {
+      const rawBlockId = (ev as any).blockId || (ev.id && String(ev.id).startsWith('block-') ? String(ev.id).replace(/^block-/, '') : '');
+      if (rawBlockId && onDeleteMaintenanceBlock) {
+        onDeleteMaintenanceBlock(rawBlockId, `${ev.extendedProps?.vehicleName || 'Unit'} — ${ev.extendedProps?.reason || 'Maintenance'}`);
+      }
+      return;
+    }
+    if (!onOpenBookingById) return;
     const rawId = ev.extendedProps?.bookingId || (ev.id && !String(ev.id).startsWith('block-') ? ev.id : '');
     if (rawId) onOpenBookingById(String(rawId).replace(/^booking-/, ''));
   };
@@ -1093,7 +1103,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                                         type="button"
                                         onClick={() => {
                                           setSelectedDay(day);
-                                          if (!isMaintenanceEvent(ev)) openBookingFromEvent(ev);
+                                          openBookingFromEvent(ev);
                                         }}
                                         title={`${label} (${format(new Date(ev.start), 'MMM d h:mm a')} → ${format(
                                           new Date(ev.end),

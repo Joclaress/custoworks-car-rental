@@ -46,7 +46,14 @@ export async function expireStaleHolds(db: Tx | typeof prisma = prisma, vehicleI
  */
 export async function lockAndAssertAvailable(
   tx: Tx,
-  p: { vehicleId: string; pickupAt: Date; returnAt: Date; excludeBookingId?: string; ignoreVehicleStatus?: boolean },
+  p: {
+    vehicleId: string;
+    pickupAt: Date;
+    returnAt: Date;
+    excludeBookingId?: string;
+    ignoreVehicleStatus?: boolean;
+    noSiblingFailover?: boolean;
+  },
 ) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${p.vehicleId}))`;
   await expireStaleHolds(tx, p.vehicleId);
@@ -73,7 +80,7 @@ export async function lockAndAssertAvailable(
 
   // If initially requested unit is booked or blocked, check if a sibling unit of the same model is free!
   if (clash || block) {
-    if (vehicle.model) {
+    if (vehicle.model && !p.noSiblingFailover) {
       const siblings = await tx.vehicle.findMany({
         where: {
           model: vehicle.model,

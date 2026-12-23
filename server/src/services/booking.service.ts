@@ -4,7 +4,7 @@ import { AppError } from '../lib/errors';
 import { makeReference, toCents, fromCents, cleanWin1252 } from '../lib/utils';
 import { isOverlapViolation } from '../middleware/error';
 import { lockAndAssertAvailable } from './availability.service';
-import { calculateQuote, type Quote, type QuoteInput } from './pricing.service';
+import { calculateQuote, computeDuration, type Quote, type QuoteInput } from './pricing.service';
 import { getSettings } from './settings.service';
 
 // ---------------------------------------------------------------------------
@@ -390,7 +390,7 @@ export async function rescheduleBooking(
   bookingId: string,
   pickupAt: Date,
   returnAt: Date,
-  opts: { reprice?: boolean } = {},
+  opts: { reprice?: boolean; vehicleId?: string; totalAmount?: number } = {},
 ) {
   if (!(returnAt > pickupAt)) throw AppError.badRequest('Return must be after pick-up');
   try {
@@ -399,18 +399,22 @@ export async function rescheduleBooking(
         const b = await lockBooking(tx, bookingId);
         const RESCHEDULABLE: BookingStatus[] = ['DRAFT', 'PENDING_PAYMENT', 'PAYMENT_VERIFICATION', 'PENDING_REQUIREMENTS', 'REQUIREMENTS_REVIEW', 'CONFIRMED', 'ONGOING'];
         if (!RESCHEDULABLE.includes(b.status)) throw AppError.conflict(`A ${b.status} booking cannot be rescheduled`);
+        const targetVehicleId = opts.vehicleId && opts.vehicleId.trim() ? opts.vehicleId.trim() : b.vehicleId;
+        const unitChanged = targetVehicleId !== b.vehicleId;
+
         await lockAndAssertAvailable(tx, {
-          vehicleId: b.vehicleId,
+          vehicleId: targetVehicleId,
           pickupAt,
           returnAt,
           excludeBookingId: b.id,
           ignoreVehicleStatus: true,
+          noSiblingFailover: Boolean(opts.vehicleId),
         });
-        let pricing = {};
+        let pricing: Record<string, any> = {};
         if (opts.reprice !== false) {
           const fees = await tx.bookingFee.findMany({ where: { bookingId } });
           const base: QuoteInput = {
-            vehicleId: b.vehicleId,
+            vehicleId: targetVehicleId,
             destinationId: b.destinationId,
             rentalType: b.rentalType,
             pickupAt,
@@ -432,15 +436,33 @@ export async function rescheduleBooking(
           q.balanceDue = q.totalAmount;
           pricing = pricingData(q);
           await writeFees(tx, b.id, q);
+        } else if (opts.totalAmount !== undefined && Number.isFinite(opts.totalAmount) && opts.totalAmount >= 0) {
+          pricing = {
+            totalAmount: opts.totalAmount,
+            rentalFee: opts.totalAmount,
+          };
         }
-        const updated = await tx.booking.update({ where: { id: b.id }, data: { pickupAt, returnAt, ...pricing, reminderSentAt: null } });
+        const { rentalHours, rentalDays } = computeDuration(pickupAt, returnAt);
+        const updated = await tx.booking.update({
+          where: { id: b.id },
+          data: {
+            vehicleId: targetVehicleId,
+            pickupAt,
+            returnAt,
+            rentalHours,
+            rentalDays,
+            ...pricing,
+            reminderSentAt: null,
+          },
+          include: { vehicle: true, destination: true },
+        });
         await tx.bookingStatusHistory.create({
           data: {
             bookingId: b.id,
             fromStatus: b.status,
             toStatus: b.status,
             actorId,
-            note: `Rescheduled from ${b.pickupAt.toISOString()} – ${b.returnAt.toISOString()} to ${pickupAt.toISOString()} – ${returnAt.toISOString()}`,
+            note: `${unitChanged ? `Unit reassigned to ${updated.vehicle?.name || targetVehicleId} & ` : ''}Rescheduled to ${pickupAt.toISOString()} – ${returnAt.toISOString()}`,
           },
         });
         return { before: b, after: updated };
@@ -448,7 +470,7 @@ export async function rescheduleBooking(
       { timeout: 15_000 },
     );
   } catch (e) {
-    if (isOverlapViolation(e)) throw AppError.conflict('The vehicle is not available for the new schedule.', 'VEHICLE_UNAVAILABLE');
+    if (isOverlapViolation(e)) throw AppError.conflict('The selected unit already has a booking during this schedule.', 'VEHICLE_UNAVAILABLE');
     throw e;
   }
 }

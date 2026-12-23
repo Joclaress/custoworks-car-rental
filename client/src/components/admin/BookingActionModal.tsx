@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { format } from 'date-fns';
 import {
   X,
   CheckCircle2,
@@ -18,14 +19,17 @@ import {
   MessageSquare,
   ShieldCheck,
   Sparkles,
+  CalendarClock,
+  Save,
 } from 'lucide-react';
 import { api } from '../../lib/api';
-import { Booking } from '../../types';
+import { Booking, Vehicle } from '../../types';
 import { formatPeso, formatDate } from '../../lib/utils';
 import { StatusBadge } from '../StatusBadge';
 
 interface BookingActionModalProps {
   bookingId: string | null;
+  vehicles?: Vehicle[];
   onClose: () => void;
   onUpdated: () => Promise<void> | void;
   onOpenRelease: (booking: Booking) => void;
@@ -33,8 +37,16 @@ interface BookingActionModalProps {
   onOpenDispatchGc: (booking: Booking) => void;
 }
 
+const toLocalDateTimeInput = (value?: string | Date | null) => {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return format(d, "yyyy-MM-dd'T'HH:mm");
+};
+
 export const BookingActionModal: React.FC<BookingActionModalProps> = ({
   bookingId,
+  vehicles = [],
   onClose,
   onUpdated,
   onOpenRelease,
@@ -49,6 +61,13 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
   const [financials, setFinancials] = useState<any>(null);
   const [blockers, setBlockers] = useState<string[]>([]);
 
+  // Inline Edit Schedule / Change Unit State
+  const [editingSchedule, setEditingSchedule] = useState(false);
+  const [editVehicleId, setEditVehicleId] = useState('');
+  const [editPickupAt, setEditPickupAt] = useState('');
+  const [editReturnAt, setEditReturnAt] = useState('');
+  const [editTotalAmount, setEditTotalAmount] = useState('');
+
   const loadBookingDetails = async (id: string) => {
     setLoading(true);
     setError(null);
@@ -60,6 +79,14 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
       setBooking(res.booking);
       setFinancials(res.financials);
       setBlockers(res.confirmationBlockers || []);
+      setEditVehicleId(res.booking?.vehicleId || res.booking?.vehicle?.id || '');
+      setEditPickupAt(toLocalDateTimeInput(res.booking?.pickupAt));
+      setEditReturnAt(toLocalDateTimeInput(res.booking?.returnAt));
+      setEditTotalAmount(
+        res.booking?.totalAmount !== undefined && res.booking?.totalAmount !== null
+          ? String(Number(res.booking.totalAmount))
+          : ''
+      );
     } catch (err: any) {
       setError(err?.message || 'Failed to load booking details.');
     } finally {
@@ -70,11 +97,46 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
   useEffect(() => {
     if (bookingId) {
       setSuccessMsg(null);
+      setEditingSchedule(false);
       loadBookingDetails(bookingId);
     } else {
       setBooking(null);
+      setEditingSchedule(false);
     }
   }, [bookingId]);
+
+  const handleSaveScheduleAndUnit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!booking?.id) return;
+    if (!editPickupAt || !editReturnAt) {
+      setError('Please enter both pick-up and return date & time.');
+      return;
+    }
+    const pDate = new Date(editPickupAt);
+    const rDate = new Date(editReturnAt);
+    if (!(rDate > pDate)) {
+      setError('Return date & time must be after pick-up date & time.');
+      return;
+    }
+
+    setBusyAction('reschedule');
+    setError(null);
+    try {
+      await api.post('/calendar/admin/reschedule-drag', {
+        bookingId: booking.id,
+        vehicleId: editVehicleId || booking.vehicleId,
+        pickupAt: pDate.toISOString(),
+        returnAt: rDate.toISOString(),
+        totalAmount: editTotalAmount !== '' ? Number(editTotalAmount) : undefined,
+      });
+      setEditingSchedule(false);
+      await refreshAll('Schedule & vehicle unit updated! Calendar has been updated live.');
+    } catch (err: any) {
+      setError(err?.message || 'Failed to update schedule or unit. Check for overlapping bookings.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
 
   if (!bookingId) return null;
 
@@ -272,7 +334,19 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Trip & Balance</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Trip & Balance</p>
+                    {!isTerminal && (
+                      <button
+                        type="button"
+                        onClick={() => setEditingSchedule((v) => !v)}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-300 hover:text-white bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 px-2.5 py-1 rounded-lg transition-colors"
+                      >
+                        <CalendarClock className="w-3 h-3" />
+                        <span>{editingSchedule ? 'Cancel Edit' : 'Edit Schedule / Unit'}</span>
+                      </button>
+                    )}
+                  </div>
                   <p className="font-bold text-white flex items-center gap-1.5">
                     <Car className="w-3.5 h-3.5 text-blue-400" />
                     {booking.vehicle?.name} ({booking.rentalType === 'WITH_DRIVER' ? 'With Driver' : 'Self-Drive'})
@@ -286,6 +360,101 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                   </p>
                 </div>
               </div>
+
+              {/* INLINE EDIT SCHEDULE & CHANGE UNIT PANEL */}
+              {!isTerminal && editingSchedule && (
+                <form
+                  onSubmit={handleSaveScheduleAndUnit}
+                  className="rounded-2xl border border-blue-500/40 bg-blue-500/[0.08] p-4 space-y-3 text-xs animate-fadeIn"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-extrabold text-white flex items-center gap-1.5 text-xs sm:text-sm">
+                      <CalendarClock className="w-4 h-4 text-blue-400" />
+                      <span>Change Assigned Unit or Reschedule Dates</span>
+                    </h4>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-300 mb-1">
+                        Assigned Vehicle Unit
+                      </label>
+                      <select
+                        value={editVehicleId}
+                        onChange={(e) => setEditVehicleId(e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-blue-500"
+                      >
+                        {vehicles.length > 0 ? (
+                          vehicles.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.name} {v.plateNumber ? `(${v.plateNumber})` : ''}
+                            </option>
+                          ))
+                        ) : (
+                          <option value={booking.vehicleId}>{booking.vehicle?.name}</option>
+                        )}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-300 mb-1">
+                        Pick-up Date & Time
+                      </label>
+                      <input
+                        type="datetime-local"
+                        required
+                        value={editPickupAt}
+                        onChange={(e) => setEditPickupAt(e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-300 mb-1">
+                        Return Date & Time
+                      </label>
+                      <input
+                        type="datetime-local"
+                        required
+                        value={editReturnAt}
+                        onChange={(e) => setEditReturnAt(e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-300 mb-1">
+                        Total Rental Amount (₱) — optional if extending days or changing car
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={editTotalAmount}
+                        onChange={(e) => setEditTotalAmount(e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setEditingSchedule(false)}
+                      className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={busyAction !== null}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-extrabold text-xs shadow-md shadow-blue-600/25"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{busyAction === 'reschedule' ? 'Saving...' : 'Save Schedule & Unit'}</span>
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {/* ============================================================ */}
               {/* STEP 1: PAYMENT VERIFICATION (ALL RIGHT HERE!)               */}

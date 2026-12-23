@@ -1919,6 +1919,18 @@ export const AdminDashboardPage: React.FC = () => {
                 setCalendarQuickBook({ vehicleId, date, key: Date.now() })
               }
               onOpenBookingById={(bookingId) => setActionModalBookingId(bookingId)}
+              onDeleteMaintenanceBlock={async (blockId, label) => {
+                if (!window.confirm(`Remove maintenance block?\n\n${label}\n\nThis will immediately make the unit available again on those dates.`)) {
+                  return;
+                }
+                try {
+                  await api.delete(`/calendar/admin/blocks/${blockId}`);
+                  clearClientCache();
+                  await Promise.all([fetchCalendar(), fetchVehiclesAndMaster()]);
+                } catch (err: any) {
+                  alert(err?.message || 'Failed to remove maintenance block.');
+                }
+              }}
             />
 
             {/* Live Available Units Checker, Add Manual Booking & Add Fleet Units */}
@@ -3114,6 +3126,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* All-in-One Single-Screen Booking Processor Modal */}
       <BookingActionModal
         bookingId={actionModalBookingId}
+        vehicles={vehicles}
         onClose={() => setActionModalBookingId(null)}
         onUpdated={async () => {
           await Promise.all([fetchBookings(), fetchStats(), fetchPayments(), fetchCalendar()]);
