@@ -230,7 +230,6 @@ export const BookingWizardPage: React.FC = () => {
   const [secondaryIdOption, setSecondaryIdOption] = useState<string>('Passport');
   const [uploadProgress, setUploadProgress] = useState<Record<string, boolean>>({});
   const [aiVerifications, setAiVerifications] = useState<Record<string, any>>({});
-  const [submitLaterRequirements, setSubmitLaterRequirements] = useState<boolean>(false);
 
   // Payment State
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<string>('');
@@ -786,19 +785,49 @@ export const BookingWizardPage: React.FC = () => {
         setAiVerifications((prev) => ({ ...prev, [requirementId]: uploadRes.aiVerification }));
       }
       if (createdBooking.reference) {
-        const bRes = await api.get<{ booking: any }>(`/bookings/track/${createdBooking.reference}`);
+        const bRes = await api.get<{ booking: any }>(`/bookings/track/${createdBooking.reference}`, { forceRefresh: true });
         if (bRes.booking) setCreatedBooking(bRes.booking);
       } else {
-        const bRes = await api.get<{ booking: any }>(`/bookings/${createdBooking.id}`);
+        const bRes = await api.get<{ booking: any }>(`/bookings/${createdBooking.id}`, { forceRefresh: true });
         if (bRes.booking) setCreatedBooking(bRes.booking);
       }
     } catch (err: any) {
       console.error('Document upload error:', err);
+      setRequirementFiles((prev) => {
+        const next = { ...prev };
+        delete next[requirementId];
+        return next;
+      });
+      setRequirementPreviews((prev) => {
+        const next = { ...prev };
+        delete next[requirementId];
+        return next;
+      });
       setError(err.message || 'Failed to upload document. Please check file format and size.');
     } finally {
       setUploadProgress((prev) => ({ ...prev, [requirementId]: false }));
     }
   };
+
+  // Helper: LTMS Portal QR & non-required items are OPTIONAL; all other requirements are REQUIRED
+  const isRequirementMandatory = (req: any): boolean => {
+    const code = String(req?.requirementType?.code || '').toUpperCase();
+    const name = String(req?.name || '').toLowerCase();
+    if (code === 'LTMS_QR' || code === 'DIGITAL_LICENSE' || name.includes('ltms')) return false;
+    return req?.isRequired !== false;
+  };
+
+  const isRequirementUploaded = (req: any): boolean => {
+    return req?.status === 'SUBMITTED' || req?.status === 'APPROVED' || Boolean(req?.documents?.length);
+  };
+
+  const bookingRequirements: any[] = [...(createdBooking?.requirements || [])].sort(
+    (a, b) => (a?.requirementType?.sortOrder ?? 99) - (b?.requirementType?.sortOrder ?? 99)
+  );
+  const mandatoryRequirements = bookingRequirements.filter(isRequirementMandatory);
+  const optionalRequirements = bookingRequirements.filter((r) => !isRequirementMandatory(r));
+  const missingMandatoryRequirements = mandatoryRequirements.filter((r) => !isRequirementUploaded(r));
+  const anyRequirementUploading = Object.values(uploadProgress).some(Boolean);
 
   const handleSelectRequirementFile = async (requirementId: string, file: File) => {
     setRequirementFiles((prev) => ({ ...prev, [requirementId]: file }));
@@ -814,6 +843,18 @@ export const BookingWizardPage: React.FC = () => {
     e.preventDefault();
     if (!createdBooking?.id) {
       setError('No active reservation found. Please go back to Step 2 and save your details first.');
+      return;
+    }
+    if (anyRequirementUploading) {
+      setError('Please wait for your document photo upload to finish before confirming.');
+      return;
+    }
+    if (missingMandatoryRequirements.length > 0) {
+      const missingNames = missingMandatoryRequirements.map((r) => r.name).join(', ');
+      setError(
+        `Please upload all required documents before completing your booking: ${missingNames}. (LTMS Portal QR Code is optional.)`
+      );
+      document.getElementById('step3-requirements-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     const effectivePaymentMethodId = selectedPaymentMethodId || paymentMethods[0]?.id || '';
@@ -2020,84 +2061,239 @@ export const BookingWizardPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Flexible Driver's License & Valid ID Section */}
-                  <div className="pt-3 border-t border-slate-100 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                        <FileCheck2 className="w-4 h-4 text-brand-blue" />
-                        <span>Driver&apos;s License & Valid ID Verification:</span>
-                      </span>
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        Flexible Submission
-                      </span>
-                    </div>
-
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-                      <label className="flex items-start gap-2 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={submitLaterRequirements}
-                          onChange={(e) => setSubmitLaterRequirements(e.target.checked)}
-                          className="mt-0.5 rounded text-brand-blue focus:ring-brand-blue"
-                        />
-                        <span className="text-[11px] text-slate-700 font-semibold leading-relaxed">
-                          I will submit my Driver&apos;s License later via <strong>Messenger / WhatsApp</strong> or present my physical card during vehicle release.
+                  {/* REQUIRED DOCUMENTS + OPTIONAL LTMS PORTAL SECTION */}
+                  <div id="step3-requirements-section" className="pt-4 border-t border-slate-200 space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-black text-slate-900 text-xs sm:text-sm flex items-center gap-1.5">
+                          <FileCheck2 className="w-4 h-4 text-brand-blue" />
+                          <span>Required Verification Documents *</span>
                         </span>
-                      </label>
-
-                      {!submitLaterRequirements && (
-                        <div className="pt-2 border-t border-slate-200/80 space-y-2">
-                          <p className="text-[11px] text-slate-500">
-                            Want to speed up release? Snap a quick photo of your Driver&apos;s License now:
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            {createdBooking?.requirements?.map((req: any) => {
-                              const hasDoc = req.status === 'SUBMITTED' || req.status === 'APPROVED' || requirementFiles[req.id];
-                              return (
-                                <label
-                                  key={req.id}
-                                  className={`cursor-pointer text-xs font-bold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 transition-all ${
-                                    hasDoc
-                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                                      : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300 shadow-2xs'
-                                  }`}
-                                >
-                                  {hasDoc ? <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> : <Upload className="w-3.5 h-3.5 text-slate-500" />}
-                                  <span>{hasDoc ? `${req.name} (Ready)` : `Upload ${req.name}`}</span>
-                                  <input
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={(e) => {
-                                      if (e.target.files?.[0]) handleSelectRequirementFile(req.id, e.target.files[0]);
-                                    }}
-                                    className="hidden"
-                                  />
-                                </label>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Upload all required IDs below to complete your reservation. <strong>LTMS Portal QR is optional.</strong>
+                        </p>
+                      </div>
+                      <span
+                        className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full border ${
+                          missingMandatoryRequirements.length === 0
+                            ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                            : 'text-rose-700 bg-rose-50 border-rose-200'
+                        }`}
+                      >
+                        {missingMandatoryRequirements.length === 0
+                          ? `✓ All ${mandatoryRequirements.length} Required Uploaded`
+                          : `${mandatoryRequirements.length - missingMandatoryRequirements.length} / ${mandatoryRequirements.length} Required`}
+                      </span>
                     </div>
+
+                    {/* Mandatory Requirement Cards */}
+                    <div className="space-y-2.5">
+                      {mandatoryRequirements.map((req: any) => {
+                        const uploaded = isRequirementUploaded(req);
+                        const uploading = Boolean(uploadProgress[req.id]);
+                        const preview = requirementPreviews[req.id];
+                        const options: string[] = req.requirementType?.options || [];
+
+                        return (
+                          <div
+                            key={req.id}
+                            className={`rounded-xl border p-3.5 space-y-2.5 transition-all ${
+                              uploaded
+                                ? 'bg-emerald-50/50 border-emerald-300'
+                                : 'bg-slate-50 border-slate-200'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-extrabold text-xs text-slate-900">{req.name}</span>
+                                  <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
+                                    Required
+                                  </span>
+                                </div>
+                                {(req.description || req.requirementType?.description) && (
+                                  <p className="text-[11px] text-slate-500 mt-0.5">
+                                    {req.description || req.requirementType?.description}
+                                  </p>
+                                )}
+                              </div>
+
+                              <span
+                                className={`shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
+                                  uploading
+                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                    : uploaded
+                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                                }`}
+                              >
+                                {uploading ? 'Uploading...' : uploaded ? '✓ Uploaded' : 'Missing'}
+                              </span>
+                            </div>
+
+                            {options.length > 0 && (
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                                  Select ID Type
+                                </label>
+                                <select
+                                  value={secondaryIdOption}
+                                  onChange={(e) => setSecondaryIdOption(e.target.value)}
+                                  className="w-full sm:w-auto bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                                >
+                                  {options.map((opt) => (
+                                    <option key={opt} value={opt}>
+                                      {opt}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              {preview && (
+                                <img
+                                  src={preview}
+                                  alt={req.name}
+                                  className="w-12 h-12 object-cover rounded-lg border border-slate-300 shrink-0"
+                                />
+                              )}
+                              <label className="cursor-pointer inline-flex items-center gap-1.5 bg-brand-blue hover:bg-blue-600 text-white font-bold text-[11px] px-3 py-2 rounded-xl shadow-2xs transition-all">
+                                <Camera className="w-3.5 h-3.5" />
+                                <span>{uploaded ? 'Retake Photo' : 'Take Photo'}</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  capture="environment"
+                                  disabled={uploading}
+                                  onChange={(e) => {
+                                    if (e.target.files?.[0]) handleSelectRequirementFile(req.id, e.target.files[0]);
+                                  }}
+                                  className="hidden"
+                                />
+                              </label>
+                              <label className="cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-[11px] px-3 py-2 rounded-xl transition-all">
+                                <Upload className="w-3.5 h-3.5 text-slate-500" />
+                                <span>{uploaded ? 'Replace File' : 'Upload File'}</span>
+                                <input
+                                  type="file"
+                                  accept="image/*,application/pdf"
+                                  disabled={uploading}
+                                  onChange={(e) => {
+                                    if (e.target.files?.[0]) handleSelectRequirementFile(req.id, e.target.files[0]);
+                                  }}
+                                  className="hidden"
+                                />
+                              </label>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Optional Requirement Cards (LTMS Portal QR Code & Digital License) */}
+                    {optionalRequirements.length > 0 && (
+                      <div className="pt-2 space-y-2">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                          Optional Documents (Not Required — Speeds Up Verification)
+                        </p>
+                        <div className="space-y-2">
+                          {optionalRequirements.map((req: any) => {
+                            const uploaded = isRequirementUploaded(req);
+                            const uploading = Boolean(uploadProgress[req.id]);
+                            const preview = requirementPreviews[req.id];
+                            return (
+                              <div
+                                key={req.id}
+                                className={`rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                                  uploaded
+                                    ? 'bg-emerald-50/40 border-emerald-200'
+                                    : 'bg-white border-dashed border-slate-300'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-bold text-xs text-slate-800">{req.name}</span>
+                                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                                      Optional
+                                    </span>
+                                    {uploaded && (
+                                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">
+                                        ✓ Uploaded
+                                      </span>
+                                    )}
+                                  </div>
+                                  {(req.description || req.requirementType?.description) && (
+                                    <p className="text-[11px] text-slate-500 mt-0.5">
+                                      {req.description || req.requirementType?.description}
+                                    </p>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {preview && (
+                                    <img
+                                      src={preview}
+                                      alt={req.name}
+                                      className="w-10 h-10 object-cover rounded-lg border border-slate-300 shrink-0"
+                                    />
+                                  )}
+                                  <label className="cursor-pointer inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-bold text-[11px] px-3 py-1.5 rounded-xl transition-all">
+                                    <Upload className="w-3.5 h-3.5 text-slate-500" />
+                                    <span>{uploading ? 'Uploading...' : uploaded ? 'Replace' : 'Upload (Optional)'}</span>
+                                    <input
+                                      type="file"
+                                      accept="image/*,application/pdf"
+                                      disabled={uploading}
+                                      onChange={(e) => {
+                                        if (e.target.files?.[0]) handleSelectRequirementFile(req.id, e.target.files[0]);
+                                      }}
+                                      className="hidden"
+                                    />
+                                  </label>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Submission Buttons */}
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={() => setStep(2)}
-                      className="w-full sm:w-auto border border-slate-300 text-slate-700 font-bold text-xs px-5 py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-slate-50 transition-colors"
-                    >
-                      <ArrowLeft className="w-4 h-4" /> Back to Details
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs px-7 py-3 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30 transition-all cursor-pointer"
-                    >
-                      <span>{submitting ? 'Submitting Reservation...' : 'Lock My Reservation & Complete ➔'}</span>
-                      <Check className="w-4 h-4" />
-                    </button>
+                  <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                    {missingMandatoryRequirements.length > 0 && (
+                      <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3.5 py-2.5 text-[11px] font-semibold flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>
+                          Please upload {missingMandatoryRequirements.length} remaining required document
+                          {missingMandatoryRequirements.length === 1 ? '' : 's'} above before submitting. (LTMS Portal is optional.)
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setStep(2)}
+                        className="w-full sm:w-auto border border-slate-300 text-slate-700 font-bold text-xs px-5 py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-slate-50 transition-colors"
+                      >
+                        <ArrowLeft className="w-4 h-4" /> Back to Details
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={submitting || anyRequirementUploading}
+                        className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs px-7 py-3 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30 transition-all cursor-pointer"
+                      >
+                        <span>
+                          {submitting
+                            ? 'Submitting Reservation...'
+                            : anyRequirementUploading
+                            ? 'Uploading Document...'
+                            : 'Lock My Reservation & Complete ➔'}
+                        </span>
+                        <Check className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
