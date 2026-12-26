@@ -429,11 +429,9 @@ export const AdminDashboardPage: React.FC = () => {
 
       alert('Balance payment confirmed and vehicle marked as Released (Ongoing)!');
       setReleaseModalBooking(null);
-      await fetchBookings();
-      await fetchPayments();
-      await fetchStats();
+      await Promise.all([fetchBookings(), fetchPayments(), fetchStats(), fetchCalendar()]);
       if (viewBookingModal?.id === releaseModalBooking.id) {
-        const updated = await api.get<{ booking: Booking }>(`/bookings/${releaseModalBooking.id}`);
+        const updated = await api.get<{ booking: Booking }>(`/bookings/${releaseModalBooking.id}`, { forceRefresh: true });
         setViewBookingModal(updated.booking);
       }
     } catch (err: any) {
@@ -445,7 +443,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   const fetchManualRevenues = async () => {
     try {
-      const res = await api.get<{ revenues: any[]; stats: any }>('/admin/manual-revenues');
+      const res = await api.get<{ revenues: any[]; stats: any }>('/admin/manual-revenues', { forceRefresh: true });
       setManualRevenues(res.revenues || []);
       setManualStats(res.stats || null);
     } catch (err) {
@@ -584,11 +582,9 @@ export const AdminDashboardPage: React.FC = () => {
 
       alert('Vehicle return inspection verified, deposit refunded, and rental marked as COMPLETED!');
       setCompleteModalBooking(null);
-      await fetchBookings();
-      await fetchPayments();
-      await fetchStats();
+      await Promise.all([fetchBookings(), fetchPayments(), fetchStats(), fetchCalendar()]);
       if (viewBookingModal?.id === completeModalBooking.id) {
-        const updated = await api.get<{ booking: Booking }>(`/bookings/${completeModalBooking.id}`);
+        const updated = await api.get<{ booking: Booking }>(`/bookings/${completeModalBooking.id}`, { forceRefresh: true });
         setViewBookingModal(updated.booking);
       }
     } catch (err: any) {
@@ -676,7 +672,7 @@ export const AdminDashboardPage: React.FC = () => {
   const loadReqBookingDetail = async (bookingId: string) => {
     setLoadingReqDetail(true);
     try {
-      const res = await api.get<{ booking: any }>(`/bookings/${bookingId}`);
+      const res = await api.get<{ booking: any }>(`/bookings/${bookingId}`, { forceRefresh: true });
       setReqBookingDetail(res.booking);
     } catch (err: any) {
       console.error('Failed to load booking requirement details:', err);
@@ -740,7 +736,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   const fetchStats = async () => {
     try {
-      const res = await api.get<{ stats: any; recentBookings: any[] }>('/admin/stats');
+      const res = await api.get<{ stats: any; recentBookings: any[] }>('/admin/stats', { forceRefresh: true });
       setStats(res.stats);
       setRecentBookings(res.recentBookings);
       if (res.stats?.manualStats) {
@@ -777,7 +773,7 @@ export const AdminDashboardPage: React.FC = () => {
   const fetchPayments = async () => {
     try {
       const q = paymentFilter === 'ALL' ? '' : `?status=${paymentFilter}`;
-      const res = await api.get<{ payments: Payment[] }>(`/payments/admin/all${q}`);
+      const res = await api.get<{ payments: Payment[] }>(`/payments/admin/all${q}`, { forceRefresh: true });
       setPayments(res.payments);
     } catch (err) {
       console.error(err);
@@ -788,10 +784,10 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       const [vRes, dRes, fRes, sRes, pRes] = await Promise.all([
         api.get<{ vehicles: Vehicle[] }>('/vehicles/admin', { forceRefresh: true }),
-        api.get<{ destinations: Destination[] }>('/pricing/admin/destinations'),
-        api.get<{ fees: any[] }>('/pricing/admin/additional-fees'),
-        api.get<{ settings: any }>('/admin/settings'),
-        api.get<{ methods: PaymentMethod[] }>('/payments/admin/methods'),
+        api.get<{ destinations: Destination[] }>('/pricing/admin/destinations', { forceRefresh: true }),
+        api.get<{ fees: any[] }>('/pricing/admin/additional-fees', { forceRefresh: true }),
+        api.get<{ settings: any }>('/admin/settings', { forceRefresh: true }),
+        api.get<{ methods: PaymentMethod[] }>('/payments/admin/methods', { forceRefresh: true }),
       ]);
       const sortedVehicles = sortVehiclesAscending(vRes.vehicles);
       setVehicles(sortedVehicles);
@@ -812,18 +808,50 @@ export const AdminDashboardPage: React.FC = () => {
   useEffect(() => {
     const init = async () => {
       setLoading(true);
-      await Promise.all([fetchStats(), fetchBookings(), fetchVehiclesAndMaster(), fetchManualRevenues()]);
+      await Promise.all([fetchStats(), fetchBookings(), fetchCalendar(), fetchVehiclesAndMaster(), fetchManualRevenues()]);
       setLoading(false);
     };
     init();
   }, []);
 
   useEffect(() => {
-    if (activeTab === 'OVERVIEW') fetchManualRevenues();
-    if (activeTab === 'CALENDAR') fetchCalendar();
+    if (activeTab === 'OVERVIEW') {
+      fetchStats();
+      fetchManualRevenues();
+    }
+    if (activeTab === 'CALENDAR') {
+      fetchCalendar();
+      fetchVehiclesAndMaster();
+    }
     if (activeTab === 'PAYMENTS') fetchPayments();
     if (activeTab === 'BOOKINGS') fetchBookings();
   }, [activeTab, selectedVehicleId, paymentFilter]);
+
+  // Real-time Live Auto-Sync: refreshes active admin data every 15s while tab is visible
+  // AND immediately whenever you switch back to the Admin tab/app on phone or desktop.
+  useEffect(() => {
+    const syncLive = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      fetchBookings();
+      fetchCalendar();
+      fetchStats();
+      if (activeTab === 'PAYMENTS') fetchPayments();
+    };
+
+    const intervalId = window.setInterval(syncLive, 15_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncLive();
+    };
+    const onFocus = () => syncLive();
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [activeTab, bookingSearch, paymentFilter]);
 
   // Load Rate Matrix for chosen vehicle
   useEffect(() => {
@@ -848,13 +876,13 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       await api.post(`/bookings/${id}/confirm`);
       alert('Booking confirmed successfully!');
-      await fetchBookings();
+      await Promise.all([fetchBookings(), fetchCalendar(), fetchStats()]);
       if (selectedBooking?.id === id) {
-        const b = await api.get<{ booking: Booking }>(`/bookings/${id}`);
+        const b = await api.get<{ booking: Booking }>(`/bookings/${id}`, { forceRefresh: true });
         setSelectedBooking(b.booking);
       }
       if (viewBookingModal?.id === id) {
-        const b = await api.get<{ booking: Booking }>(`/bookings/${id}`);
+        const b = await api.get<{ booking: Booking }>(`/bookings/${id}`, { forceRefresh: true });
         setViewBookingModal(b.booking);
       }
     } catch (err: any) {
@@ -866,7 +894,7 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       await api.post(`/bookings/${id}/release`);
       alert('Vehicle marked as released / ongoing.');
-      await fetchBookings();
+      await Promise.all([fetchBookings(), fetchCalendar(), fetchStats()]);
     } catch (err: any) {
       alert(err.message || 'Release failed');
     }
@@ -876,7 +904,7 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       await api.post(`/bookings/${id}/complete`);
       alert('Vehicle marked as returned / rental completed.');
-      await fetchBookings();
+      await Promise.all([fetchBookings(), fetchCalendar(), fetchStats()]);
     } catch (err: any) {
       alert(err.message || 'Complete failed');
     }
@@ -890,8 +918,7 @@ export const AdminDashboardPage: React.FC = () => {
       if (viewBookingModal?.id === id) {
         setViewBookingModal(null);
       }
-      await fetchBookings();
-      await fetchStats();
+      await Promise.all([fetchBookings(), fetchCalendar(), fetchStats(), fetchPayments()]);
     } catch (err: any) {
       alert(err.message || 'Failed to delete booking');
     }
@@ -918,8 +945,7 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       await api.post(`/payments/${id}/approve`);
       alert('Payment receipt verified and approved!');
-      await fetchPayments();
-      await fetchStats();
+      await Promise.all([fetchPayments(), fetchBookings(), fetchCalendar(), fetchStats()]);
     } catch (err: any) {
       alert(err.message || 'Payment approval failed');
     }
@@ -931,7 +957,7 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       await api.post(`/payments/${id}/reject`, { reason });
       alert('Payment rejected.');
-      await fetchPayments();
+      await Promise.all([fetchPayments(), fetchBookings(), fetchCalendar()]);
     } catch (err: any) {
       alert(err.message || 'Payment rejection failed');
     }
