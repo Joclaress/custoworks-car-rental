@@ -63,8 +63,18 @@ app.use(globalLimiter);
 // Public uploads folder (vehicle photos, public QR codes) with persistent PostgreSQL fallback
 app.use('/uploads/public', express.static(localPublicDir), servePublicDbFallback);
 
-// Health check endpoint with database connectivity check
-app.get('/api/health', async (_req, res) => {
+// Health check endpoint (lightweight by default so platform/uptime probes never wake Neon Postgres;
+// pass ?db=1 to actively test database connectivity).
+app.get('/api/health', async (req, res) => {
+  const checkDb = req.query.db === '1' || req.query.db === 'true';
+  if (!checkDb) {
+    return res.status(200).json({
+      status: 'ok',
+      service: 'Custoworks Car Rental API',
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   let dbStatus = 'disconnected';
   let dbError: string | null = null;
   try {

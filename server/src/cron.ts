@@ -5,8 +5,10 @@ import { notifyBooking } from './services/notification.service';
 import { getSettings } from './services/settings.service';
 
 export function startBackgroundJobs() {
-  // 1. Release expired holds every 2 minutes
-  cron.schedule('*/2 * * * *', async () => {
+  // 1. Release expired holds every 6 hours (not every 2 minutes!) so Neon Postgres
+  // can scale-to-zero when idle and stay well within the 100 CU-hour/month Free quota.
+  // Note: lockAndAssertAvailable() also expires stale holds immediately on any new booking.
+  cron.schedule('0 */6 * * *', async () => {
     try {
       const expired = await expireStaleHolds(prisma);
       if (expired.length > 0) {
@@ -20,13 +22,14 @@ export function startBackgroundJobs() {
     }
   });
 
-  // 2. Send 24-hour pick-up reminders every hour
-  cron.schedule('0 * * * *', async () => {
+  // 2. Send 24-hour pick-up reminders every 6 hours (covering a 6.5h lookahead window)
+  // so reminders still go out on time while letting Neon sleep between runs.
+  cron.schedule('15 */6 * * *', async () => {
     try {
       const settings = await getSettings();
       const hours = settings.booking.reminderHoursBefore || 24;
       const targetTime = new Date(Date.now() + hours * 3_600_000);
-      const windowStart = new Date(targetTime.getTime() - 30 * 60_000);
+      const windowStart = new Date(targetTime.getTime() - 6.5 * 3_600_000);
       const windowEnd = new Date(targetTime.getTime() + 30 * 60_000);
 
       const dueBookings = await prisma.booking.findMany({
@@ -49,6 +52,6 @@ export function startBackgroundJobs() {
     }
   });
 
-  console.log('⏰ Background cron jobs started (stale hold reaper & pickup reminders)');
+  console.log('⏰ Background cron jobs started (low-compute 6h schedule for Neon scale-to-zero)');
 }
 
