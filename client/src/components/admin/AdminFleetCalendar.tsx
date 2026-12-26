@@ -126,6 +126,14 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
     });
   }, [events]);
 
+  const completedEvents = useMemo(() => {
+    return events.filter((ev) => {
+      const status = ev.extendedProps?.status;
+      const state = ev.state || ev.extendedProps?.state;
+      return status === 'COMPLETED' || state === 'RETURNED';
+    });
+  }, [events]);
+
   const getEventVehicleId = (ev: AdminCalendarEvent) => ev.resourceId || ev.extendedProps?.vehicleId || '';
 
   const isMaintenanceEvent = (ev: AdminCalendarEvent) =>
@@ -136,6 +144,36 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
     ev.extendedProps?.status === 'ONGOING' ||
     ev.state === 'ONGOING' ||
     ev.extendedProps?.state === 'ONGOING';
+
+  const isCompletedEvent = (ev: AdminCalendarEvent) =>
+    ev.extendedProps?.status === 'COMPLETED' ||
+    ev.state === 'RETURNED' ||
+    ev.extendedProps?.state === 'RETURNED';
+
+  const isPendingApprovalEvent = (ev: AdminCalendarEvent) => {
+    const status = ev.extendedProps?.status || ev.state || '';
+    return [
+      'DRAFT',
+      'PENDING',
+      'PENDING_PAYMENT',
+      'PAYMENT_VERIFICATION',
+      'PENDING_REQUIREMENTS',
+      'REQUIREMENTS_REVIEW',
+    ].includes(status);
+  };
+
+  // Completed ("Returned") events on a day — displayed in Teal without blocking availability!
+  const getVehicleDayCompletedEvents = (vehicle: Vehicle, day: Date) => {
+    const dStart = startOfDay(day);
+    return completedEvents
+      .filter((ev) => {
+        if (getEventVehicleId(ev) !== vehicle.id) return false;
+        const s = startOfDay(new Date(ev.start));
+        const e = startOfDay(new Date(ev.end));
+        return dStart >= s && dStart <= e;
+      })
+      .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+  };
 
   // Find ALL active events for a specific vehicle on a specific calendar day, sorted chronologically.
   // Deduplicates overlapping maintenance blocks so a car never shows stacked duplicate "Scheduled Maintenance" bars.
@@ -388,35 +426,103 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
 
   const selectedDaySummary = useMemo(() => getDaySummary(selectedDay), [selectedDay, visibleVehicles, activeEvents]);
 
-  const getEventTone = (ev: AdminCalendarEvent) => {
+  const getEventTone = (ev: AdminCalendarEvent, day?: Date) => {
     if (isMaintenanceEvent(ev)) {
       return {
-        bar: 'bg-amber-500/20 border-amber-500/40 text-amber-200 hover:bg-amber-500/30',
+        key: 'MAINTENANCE' as const,
+        bar: 'bg-amber-500/20 border-amber-400/50 text-amber-200 hover:bg-amber-500/30',
+        pill: 'bg-amber-500/20 border-amber-400/40 text-amber-200',
+        card: 'bg-amber-500/10 border-amber-500/35 hover:bg-amber-500/20',
         dot: 'bg-amber-400',
         badge: 'Maint',
-      };
-    }
-    const status = ev.extendedProps?.status || ev.state || '';
-    if (status === 'ONGOING') {
-      return {
-        bar: 'bg-purple-600/85 border-purple-400/70 text-white hover:bg-purple-500 shadow-sm shadow-purple-600/25',
-        dot: 'bg-purple-400',
-        badge: 'On the Road',
-        isOngoing: true,
-      };
-    }
-    if (status === 'CONFIRMED' || status === 'RESERVED') {
-      return {
-        bar: 'bg-rose-600/80 border-rose-400/50 text-white hover:bg-rose-500',
-        dot: 'bg-rose-400',
-        badge: 'Booked',
+        timeText: 'text-amber-200',
         isOngoing: false,
       };
     }
+
+    if (isCompletedEvent(ev)) {
+      return {
+        key: 'RETURNED' as const,
+        bar: 'bg-teal-600/30 border-teal-400/55 text-teal-100 hover:bg-teal-600/45',
+        pill: 'bg-teal-500/20 border-teal-400/45 text-teal-200',
+        card: 'bg-teal-500/10 border-teal-500/35 hover:bg-teal-500/20',
+        dot: 'bg-teal-400',
+        badge: '✓ Returned',
+        timeText: 'text-teal-200',
+        isOngoing: false,
+      };
+    }
+
+    const nowMs = Date.now();
+    const evEnd = new Date(ev.end);
+    const isReturnOnThisDay = Boolean(day && !Number.isNaN(evEnd.getTime()) && isSameDay(evEnd, day));
+    const isOverdueNow = isOngoingEvent(ev) && !Number.isNaN(evEnd.getTime()) && evEnd.getTime() <= nowMs;
+
+    // 1. Overdue Ongoing Return -> Vivid Red alert
+    if (isOverdueNow && (!day || isToday(day) || isReturnOnThisDay)) {
+      return {
+        key: 'OVERDUE' as const,
+        bar: 'bg-rose-600 border-rose-300 text-white hover:bg-rose-500 shadow-sm shadow-rose-600/30 ring-1 ring-rose-300/70',
+        pill: 'bg-rose-500/30 border-rose-400/60 text-rose-100',
+        card: 'bg-rose-500/20 border-rose-400/50 hover:bg-rose-500/25',
+        dot: 'bg-rose-500',
+        badge: '⚠ Overdue Return',
+        timeText: 'text-rose-100',
+        isOngoing: true,
+      };
+    }
+
+    // 2. Return Day (any active booking returning on this date!) -> Distinct Orange
+    if (isReturnOnThisDay) {
+      return {
+        key: 'RETURNING' as const,
+        bar: 'bg-orange-500/90 border-orange-300/80 text-white hover:bg-orange-400 shadow-sm shadow-orange-500/25',
+        pill: 'bg-orange-500/25 border-orange-400/50 text-orange-100',
+        card: 'bg-orange-500/15 border-orange-400/45 hover:bg-orange-500/25',
+        dot: 'bg-orange-400',
+        badge: 'Return Day',
+        timeText: 'text-orange-100',
+        isOngoing: isOngoingEvent(ev),
+      };
+    }
+
+    // 3. Ongoing / Out on the Road -> Distinct Purple
+    if (isOngoingEvent(ev)) {
+      return {
+        key: 'ONGOING' as const,
+        bar: 'bg-purple-600/90 border-purple-400/75 text-white hover:bg-purple-500 shadow-sm shadow-purple-600/25',
+        pill: 'bg-purple-500/25 border-purple-400/45 text-purple-100',
+        card: 'bg-purple-500/15 border-purple-400/45 hover:bg-purple-500/25',
+        dot: 'bg-purple-400',
+        badge: 'Ongoing · On Road',
+        timeText: 'text-purple-100',
+        isOngoing: true,
+      };
+    }
+
+    // 4. Pending Approval / Hold -> Distinct Pink/Fuchsia
+    if (isPendingApprovalEvent(ev)) {
+      return {
+        key: 'PENDING' as const,
+        bar: 'bg-pink-600/85 border-pink-400/70 text-white hover:bg-pink-500 shadow-sm shadow-pink-600/20',
+        pill: 'bg-pink-500/25 border-pink-400/45 text-pink-100',
+        card: 'bg-pink-500/15 border-pink-400/40 hover:bg-pink-500/25',
+        dot: 'bg-pink-400',
+        badge: 'Pending Approval',
+        timeText: 'text-pink-100',
+        isOngoing: false,
+      };
+    }
+
+    // 5. Confirmed Booked / Pick-up -> Crisp Blue
     return {
-      bar: 'bg-sky-600/75 border-sky-400/50 text-white hover:bg-sky-500',
-      dot: 'bg-sky-400',
-      badge: 'Hold',
+      key: 'BOOKED' as const,
+      bar: 'bg-blue-600/90 border-blue-400/70 text-white hover:bg-blue-500 shadow-sm shadow-blue-600/25',
+      pill: 'bg-blue-500/25 border-blue-400/45 text-blue-100',
+      card: 'bg-blue-500/15 border-blue-400/40 hover:bg-blue-500/25',
+      dot: 'bg-blue-400',
+      badge: 'Booked',
+      timeText: 'text-blue-100',
       isOngoing: false,
     };
   };
@@ -728,18 +834,30 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                 · Tap any green Free cell to book that unit immediately
               </span>
             </span>
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-[10px] sm:text-[11px] font-semibold text-slate-400">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[10px] sm:text-[11px] font-semibold text-slate-300">
               <span className="inline-flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded bg-emerald-500/40 border border-emerald-400" /> Free
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded bg-rose-500" /> Booked
+                <span className="w-2.5 h-2.5 rounded bg-blue-500" /> Booked
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded bg-purple-500" /> On Road
+                <span className="w-2.5 h-2.5 rounded bg-purple-500" /> Ongoing
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded bg-amber-500" /> Maint
+                <span className="w-2.5 h-2.5 rounded bg-orange-500" /> Return Day
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded bg-teal-400" /> Returned
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded bg-pink-500" /> Pending
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded bg-rose-500" /> Overdue
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded bg-amber-400" /> Maint
               </span>
             </div>
           </div>
@@ -832,8 +950,8 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                       onClick={() => setMobileDayFilter('BOOKED')}
                       className={`px-2.5 py-1 rounded-lg border ${
                         mobileDayFilter === 'BOOKED'
-                          ? 'bg-rose-600 text-white border-rose-500'
-                          : 'bg-rose-500/10 text-rose-300 border-rose-500/25'
+                          ? 'bg-blue-600 text-white border-blue-400'
+                          : 'bg-blue-500/15 text-blue-300 border-blue-500/30'
                       }`}
                     >
                       Booked ({selectedDaySummary.booked.length + selectedDaySummary.maintenance.length})
@@ -853,17 +971,21 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                     .map(({ vehicle, kind, event, events: unitEvents }) => {
                       const isPast = isBefore(selectedDay, startOfDay(new Date()));
                       const bookingList = unitEvents.filter((ev) => !isMaintenanceEvent(ev));
+                      const completedList = getVehicleDayCompletedEvents(vehicle, selectedDay);
+                      const hasReturnToday = bookingList.some((ev) => isSameDay(new Date(ev.end), selectedDay));
                       return (
                         <div
                           key={vehicle.id}
                           className={`rounded-xl border p-3 flex flex-col gap-2 ${
                             kind === 'AVAILABLE'
                               ? 'bg-emerald-500/[0.06] border-emerald-500/25'
+                              : hasReturnToday
+                              ? 'bg-orange-500/[0.12] border-orange-400/45'
                               : kind === 'ONGOING'
                               ? 'bg-purple-500/[0.12] border-purple-500/40'
                               : kind === 'MAINTENANCE'
                               ? 'bg-amber-500/[0.08] border-amber-500/30'
-                              : 'bg-rose-500/[0.08] border-rose-500/30'
+                              : 'bg-blue-500/[0.10] border-blue-500/35'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-3">
@@ -911,40 +1033,63 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                           {bookingList.length > 0 && (
                             <div className="space-y-1.5">
                               {bookingList.map((ev, idx) => {
-                                const ongoing = isOngoingEvent(ev);
+                                const tone = getEventTone(ev, selectedDay);
                                 const timeHint = getTurnoverTimeLabel(ev, selectedDay);
                                 return (
                                   <div
                                     key={`${vehicle.id}-${ev.id || idx}`}
-                                    className={`rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 ${
-                                      ongoing
-                                        ? 'bg-purple-500/20 border-purple-400/40'
-                                        : 'bg-slate-950/60 border-rose-500/30'
-                                    }`}
+                                    className={`rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 ${tone.card}`}
                                   >
                                     <div className="min-w-0">
-                                      <p className={`text-[11px] font-bold truncate ${ongoing ? 'text-purple-100' : 'text-rose-100'}`}>
-                                        {ev.extendedProps?.customerName || (ongoing ? 'On the Road' : 'Booked')}
-                                        {ev.extendedProps?.reference ? ` · #${ev.extendedProps.reference}` : ''}
-                                      </p>
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className={`w-2 h-2 rounded-full shrink-0 ${tone.dot}`} />
+                                        <p className="text-[11px] font-bold text-white truncate">
+                                          {ev.extendedProps?.customerName || tone.badge}
+                                          {ev.extendedProps?.reference ? ` · #${ev.extendedProps.reference}` : ''}
+                                        </p>
+                                        <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full border ${tone.pill}`}>
+                                          {tone.badge}
+                                        </span>
+                                      </div>
                                       {timeHint && (
-                                        <p className="text-[10px] text-slate-300 font-semibold">{timeHint}</p>
+                                        <p className={`text-[10px] font-semibold mt-0.5 ${tone.timeText}`}>{timeHint}</p>
                                       )}
                                     </div>
                                     <button
                                       type="button"
                                       onClick={() => openBookingFromEvent(ev)}
-                                      className={`shrink-0 font-bold text-[11px] px-3 py-1.5 rounded-lg border ${
-                                        ongoing
-                                          ? 'bg-purple-600 hover:bg-purple-500 text-white border-purple-400/50'
-                                          : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
-                                      }`}
+                                      className="shrink-0 font-bold text-[11px] px-3 py-1.5 rounded-lg border bg-slate-900/90 hover:bg-slate-800 text-white border-slate-700"
                                     >
                                       View
                                     </button>
                                   </div>
                                 );
                               })}
+                            </div>
+                          )}
+
+                          {/* Show Completed / Returned bookings in Teal (doesn't block booking!) */}
+                          {completedList.length > 0 && (
+                            <div className="space-y-1.5">
+                              {completedList.map((ev, idx) => (
+                                <div
+                                  key={`${vehicle.id}-done-${ev.id || idx}`}
+                                  className="rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 bg-teal-500/15 border-teal-400/40"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="text-[11px] font-bold text-teal-100 truncate">
+                                      ✓ Returned · {ev.extendedProps?.customerName || 'Client'}
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => openBookingFromEvent(ev)}
+                                    className="shrink-0 font-bold text-[10px] px-2.5 py-1 rounded-lg bg-teal-600/40 hover:bg-teal-600/60 text-teal-100 border border-teal-400/40"
+                                  >
+                                    Record
+                                  </button>
+                                </div>
+                              ))}
                             </div>
                           )}
                         </div>
@@ -1036,7 +1181,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                                   ? 'bg-purple-500/15 border-purple-500/30 text-purple-400'
                                   : nextFree.tone === 'amber'
                                   ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
-                                  : 'bg-rose-500/15 border-rose-500/30 text-rose-400'
+                                  : 'bg-blue-500/15 border-blue-500/30 text-blue-400'
                               }`}
                             >
                               <Car className="w-4 h-4" />
@@ -1056,7 +1201,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                                     ? 'bg-purple-500/20 text-purple-200'
                                     : nextFree.tone === 'amber'
                                     ? 'bg-amber-500/15 text-amber-300'
-                                    : 'bg-rose-500/15 text-rose-200'
+                                    : 'bg-blue-500/20 text-blue-200'
                                 }`}
                               >
                                 {nextFree.text}
@@ -1068,6 +1213,7 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                         {/* Day Cells */}
                         {timelineDays.map((day) => {
                           const dayEvents = getVehicleDayEvents(vehicle, day);
+                          const completedOnDay = getVehicleDayCompletedEvents(vehicle, day);
                           const isPast = isBefore(day, startOfDay(new Date()));
                           const today = isToday(day);
 
@@ -1091,12 +1237,9 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                               >
                                 <div className="flex flex-col gap-1">
                                   {dayEvents.map((ev, evIdx) => {
-                                    const tone = getEventTone(ev);
+                                    const tone = getEventTone(ev, day);
                                     const label = getEventLabel(ev);
                                     const timeHint = getTurnoverTimeLabel(ev, day);
-                                    const isReturnDay = !isMaintenanceEvent(ev) && isSameDay(new Date(ev.end), day);
-                                    const isOverdueToday =
-                                      isToday(day) && isOngoingEvent(ev) && new Date(ev.end).getTime() <= Date.now();
                                     return (
                                       <button
                                         key={`${ev.id || ev.extendedProps?.reference || evIdx}`}
@@ -1105,28 +1248,18 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                                           setSelectedDay(day);
                                           openBookingFromEvent(ev);
                                         }}
-                                        title={`${label} (${format(new Date(ev.start), 'MMM d h:mm a')} → ${format(
+                                        title={`${label} [${tone.badge}] (${format(new Date(ev.start), 'MMM d h:mm a')} → ${format(
                                           new Date(ev.end),
                                           'MMM d h:mm a'
                                         )})`}
                                         className={`w-full rounded-xl border px-2 ${
                                           isTurnover || canBookAfterReturn ? 'py-1' : 'py-1.5'
-                                        } text-left transition-all flex flex-col gap-0.5 ${tone.bar} ${
-                                          isOverdueToday
-                                            ? 'ring-2 ring-amber-400'
-                                            : isReturnDay
-                                            ? 'ring-1 ring-amber-300/60'
-                                            : ''
-                                        }`}
+                                        } text-left transition-all flex flex-col gap-0.5 ${tone.bar}`}
                                       >
                                         <span className="text-[11px] font-extrabold truncate leading-tight">
                                           {label}
                                         </span>
-                                        <span
-                                          className={`text-[9px] font-bold truncate ${
-                                            isOverdueToday || isReturnDay ? 'text-amber-200' : 'opacity-90'
-                                          }`}
-                                        >
+                                        <span className={`text-[9px] font-bold truncate ${tone.timeText}`}>
                                           {timeHint || tone.badge}
                                         </span>
                                       </button>
@@ -1171,29 +1304,57 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                                 today ? 'bg-blue-500/[0.05]' : ''
                               }`}
                             >
-                              <button
-                                type="button"
-                                disabled={isPast}
-                                onClick={() => {
-                                  setSelectedDay(day);
-                                  if (!isPast && onQuickBook) onQuickBook(vehicle.id, day);
-                                }}
-                                title={
-                                  isPast
-                                    ? 'Past date'
-                                    : `Click to book ${vehicle.name} on ${format(day, 'MMM d, yyyy')}`
-                                }
-                                className={`w-full rounded-xl border py-2.5 px-2 text-center transition-all group ${
-                                  isPast
-                                    ? 'border-slate-800/40 bg-slate-900/30 text-slate-600 cursor-not-allowed'
-                                    : 'border-emerald-500/25 bg-emerald-500/[0.07] hover:bg-emerald-500/20 hover:border-emerald-400/60 text-emerald-300 cursor-pointer'
-                                }`}
-                              >
-                                <span className="text-[11px] font-bold inline-flex items-center justify-center gap-1">
-                                  {!isPast && <Plus className="w-3 h-3 opacity-60 group-hover:opacity-100" />}
-                                  <span>{isPast ? '—' : 'Free'}</span>
-                                </span>
-                              </button>
+                              <div className="flex flex-col gap-1">
+                                {completedOnDay.slice(0, 1).map((ev, idx) => {
+                                  const tone = getEventTone(ev, day);
+                                  const label = getEventLabel(ev);
+                                  return (
+                                    <button
+                                      key={`done-${ev.id || idx}`}
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedDay(day);
+                                        openBookingFromEvent(ev);
+                                      }}
+                                      title={`Returned / Completed: ${label}`}
+                                      className={`w-full rounded-xl border px-2 py-1 text-left transition-all flex flex-col gap-0.5 ${tone.bar}`}
+                                    >
+                                      <span className="text-[10px] font-extrabold truncate leading-tight">
+                                        {label}
+                                      </span>
+                                      <span className="text-[9px] font-bold text-teal-200 truncate">
+                                        ✓ Returned
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+
+                                <button
+                                  type="button"
+                                  disabled={isPast}
+                                  onClick={() => {
+                                    setSelectedDay(day);
+                                    if (!isPast && onQuickBook) onQuickBook(vehicle.id, day);
+                                  }}
+                                  title={
+                                    isPast
+                                      ? 'Past date'
+                                      : `Click to book ${vehicle.name} on ${format(day, 'MMM d, yyyy')}`
+                                  }
+                                  className={`w-full rounded-xl border ${
+                                    completedOnDay.length > 0 ? 'py-1' : 'py-2.5'
+                                  } px-2 text-center transition-all group ${
+                                    isPast
+                                      ? 'border-slate-800/40 bg-slate-900/30 text-slate-600 cursor-not-allowed'
+                                      : 'border-emerald-500/25 bg-emerald-500/[0.07] hover:bg-emerald-500/20 hover:border-emerald-400/60 text-emerald-300 cursor-pointer'
+                                  }`}
+                                >
+                                  <span className="text-[11px] font-bold inline-flex items-center justify-center gap-1">
+                                    {!isPast && <Plus className="w-3 h-3 opacity-60 group-hover:opacity-100" />}
+                                    <span>{isPast ? '—' : 'Free'}</span>
+                                  </span>
+                                </button>
+                              </div>
                             </td>
                           );
                         })}
@@ -1273,21 +1434,18 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                       )}
                     </div>
 
-                    {/* Desktop: Show up to 3 crisp booking/on-road pills WITH TIME */}
+                    {/* Desktop: Show up to 3 crisp color-coded pills (Blue=Booked, Purple=Ongoing, Orange=Return, Pink=Pending, Red=Overdue) */}
                     <div className="hidden sm:flex flex-col gap-1 w-full mt-1">
                       {summary.allDayBookings.slice(0, 3).map(({ key, vehicle, kind, event }) => {
+                        const tone = getEventTone(event, day);
                         const tLabel = getTurnoverTimeLabel(event, day);
                         return (
                           <div
                             key={key}
-                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded border truncate ${
-                              kind === 'ONGOING'
-                                ? 'bg-purple-500/25 border-purple-400/40 text-purple-200'
-                                : 'bg-rose-500/20 border-rose-500/30 text-rose-200'
-                            }`}
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded border truncate ${tone.pill}`}
                           >
                             {kind === 'ONGOING' ? '● ' : ''}
-                            {event?.extendedProps?.customerName || (kind === 'ONGOING' ? 'On Road' : 'Booked')}
+                            {event?.extendedProps?.customerName || tone.badge}
                             {tLabel ? ` · ${tLabel}` : ` · ${vehicle.model || vehicle.name}`}
                           </div>
                         );
@@ -1307,7 +1465,10 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                     {/* Mobile: Compact color-coded dots */}
                     <div className="sm:hidden flex items-center justify-center gap-1 mt-1">
                       {summary.ongoing.length > 0 && <span className="w-2 h-2 rounded-full bg-purple-400" />}
-                      {summary.booked.length > 0 && <span className="w-2 h-2 rounded-full bg-rose-400" />}
+                      {summary.allDayBookings.some((b) => isSameDay(new Date(b.event.end), day)) && (
+                        <span className="w-2 h-2 rounded-full bg-orange-400" />
+                      )}
+                      {summary.booked.length > 0 && <span className="w-2 h-2 rounded-full bg-blue-400" />}
                       {summary.maintenance.length > 0 && <span className="w-2 h-2 rounded-full bg-amber-400" />}
                       {summary.available.length > 0 && <span className="w-2 h-2 rounded-full bg-emerald-400" />}
                     </div>
@@ -1375,38 +1536,43 @@ export const AdminFleetCalendar: React.FC<AdminFleetCalendarProps> = ({
                 </div>
               )}
 
-              {/* Booked Units on Selected Day */}
+              {/* Booked / Returning Units on Selected Day */}
               {selectedDaySummary.reservedBookings.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
-                    <XCircle className="w-3.5 h-3.5" /> Booked / Reserved ({selectedDaySummary.reservedBookings.length})
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-blue-300 flex items-center gap-1.5">
+                    <CalendarIcon className="w-3.5 h-3.5" /> Booked & Returning ({selectedDaySummary.reservedBookings.length})
                   </p>
-                  {selectedDaySummary.reservedBookings.map(({ key, vehicle, event }) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => openBookingFromEvent(event)}
-                      className="w-full text-left bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/30 rounded-xl p-3 space-y-1 transition-colors"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-white truncate">{vehicle.name}</span>
-                        <span className="text-[10px] font-mono text-rose-300 shrink-0">{vehicle.plateNumber}</span>
-                      </div>
-                      <p className="text-xs font-bold text-rose-200 truncate">
-                        {event?.extendedProps?.customerName || 'Reserved'}{' '}
-                        {event?.extendedProps?.reference ? `· #${event.extendedProps.reference}` : ''}
-                      </p>
-                      {event?.start && event?.end && (
-                        <p className="text-[11px] text-slate-400 flex items-center gap-1">
-                          <Clock className="w-3 h-3 shrink-0" />
-                          <span>
-                            {format(new Date(event.start), 'MMM d, h:mm a')} →{' '}
-                            {format(new Date(event.end), 'MMM d, h:mm a')}
+                  {selectedDaySummary.reservedBookings.map(({ key, vehicle, event }) => {
+                    const tone = getEventTone(event, selectedDay);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => openBookingFromEvent(event)}
+                        className={`w-full text-left border rounded-xl p-3 space-y-1 transition-colors ${tone.card}`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-white truncate">{vehicle.name}</span>
+                          <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full border shrink-0 ${tone.pill}`}>
+                            {tone.badge}
                           </span>
+                        </div>
+                        <p className="text-xs font-bold text-slate-100 truncate">
+                          {event?.extendedProps?.customerName || 'Reserved'}{' '}
+                          {event?.extendedProps?.reference ? `· #${event.extendedProps.reference}` : ''}
                         </p>
-                      )}
-                    </button>
-                  ))}
+                        {event?.start && event?.end && (
+                          <p className={`text-[11px] flex items-center gap-1 ${tone.timeText}`}>
+                            <Clock className="w-3 h-3 shrink-0" />
+                            <span>
+                              {format(new Date(event.start), 'MMM d, h:mm a')} →{' '}
+                              {format(new Date(event.end), 'MMM d, h:mm a')}
+                            </span>
+                          </p>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
