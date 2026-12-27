@@ -186,6 +186,7 @@ export interface Payment {
   booking?: {
     reference: string;
     customerName: string;
+    pricingBreakdown?: Record<string, any> | null;
     vehicle?: { name: string };
   };
 }

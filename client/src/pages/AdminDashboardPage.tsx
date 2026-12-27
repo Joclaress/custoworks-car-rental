@@ -1905,6 +1905,11 @@ export const AdminDashboardPage: React.FC = () => {
                     <p className="text-xs font-bold text-white truncate">
                       {b.customerName} · {b.vehicle?.name}
                     </p>
+                    {b.pricingBreakdown?.customerFacebook && (
+                      <p className="text-[11px] font-semibold text-sky-300 truncate">
+                        FB: {b.pricingBreakdown.customerFacebook}
+                      </p>
+                    )}
                     <p className="text-[11px] text-slate-400 truncate">
                       {formatDate(b.pickupAt)} · {b.destination?.name || 'Naga City'}
                     </p>
@@ -1937,7 +1942,14 @@ export const AdminDashboardPage: React.FC = () => {
                           </button>
                         </td>
                         <td className="p-3.5 text-white font-medium">{b.vehicle?.name}</td>
-                        <td className="p-3.5 font-semibold text-white">{b.customerName}</td>
+                        <td className="p-3.5 font-semibold text-white">
+                          <div>{b.customerName}</div>
+                          {b.pricingBreakdown?.customerFacebook && (
+                            <div className="text-[11px] font-semibold text-sky-300">
+                              FB: {b.pricingBreakdown.customerFacebook}
+                            </div>
+                          )}
+                        </td>
                         <td className="p-3.5 text-slate-300">{formatDate(b.pickupAt)}</td>
                         <td className="p-3.5 text-slate-300">{b.destination?.name}</td>
                         <td className="p-3.5">
@@ -2472,6 +2484,11 @@ export const AdminDashboardPage: React.FC = () => {
                           #{p.booking?.reference}
                         </span>
                         <p className="text-sm font-bold text-white truncate">{p.booking?.customerName}</p>
+                        {p.booking?.pricingBreakdown?.customerFacebook && (
+                          <p className="text-[11px] font-bold text-sky-300 truncate">
+                            FB: {p.booking.pricingBreakdown.customerFacebook}
+                          </p>
+                        )}
                         <p className="text-[11px] text-slate-400">
                           {p.paymentMethod?.name} · <span className="font-mono">{p.referenceNumber || '-'}</span>
                         </p>
@@ -2535,7 +2552,14 @@ export const AdminDashboardPage: React.FC = () => {
                   {payments.map((p) => (
                     <tr key={p.id} className="hover:bg-slate-800/40 transition-colors">
                       <td className="p-3.5 font-bold font-mono text-blue-400">{p.booking?.reference}</td>
-                      <td className="p-3.5 text-white font-semibold">{p.booking?.customerName}</td>
+                      <td className="p-3.5 text-white font-semibold">
+                        <div>{p.booking?.customerName}</div>
+                        {p.booking?.pricingBreakdown?.customerFacebook && (
+                          <div className="text-[11px] font-semibold text-sky-300">
+                            FB: {p.booking.pricingBreakdown.customerFacebook}
+                          </div>
+                        )}
+                      </td>
                       <td className="p-3.5">
                         <span className="font-extrabold text-white block">{formatPeso(p.amount)}</span>
                         <span className="text-[10px] text-slate-400">{p.type.replace(/_/g, ' ')}</span>
@@ -2652,6 +2676,11 @@ export const AdminDashboardPage: React.FC = () => {
                           <StatusBadge status={b.status} />
                         </div>
                         <p className="text-xs font-bold text-white mt-1 truncate">{b.customerName}</p>
+                        {b.pricingBreakdown?.customerFacebook && (
+                          <p className="text-[11px] font-semibold text-sky-300 truncate">
+                            FB: {b.pricingBreakdown.customerFacebook}
+                          </p>
+                        )}
                         <p className="text-[11px] text-slate-400 mt-0.5 truncate">
                           {b.vehicle?.name} • {b.rentalType === 'SELF_DRIVE' ? 'Self-Drive (5 IDs)' : 'With Driver (1 ID)'}
                         </p>
@@ -2688,6 +2717,11 @@ export const AdminDashboardPage: React.FC = () => {
                         <p className="text-xs text-slate-400 mt-1">
                           Phone: <strong className="text-slate-200">{reqBookingDetail.customerPhone}</strong> • Email: {reqBookingDetail.customerEmail} • Vehicle: {reqBookingDetail.vehicle?.name}
                         </p>
+                        {reqBookingDetail.pricingBreakdown?.customerFacebook && (
+                          <p className="text-xs font-bold text-sky-300 mt-1">
+                            💬 FB / Messenger: {reqBookingDetail.pricingBreakdown.customerFacebook}
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -3329,6 +3363,11 @@ export const AdminDashboardPage: React.FC = () => {
                 </h3>
                 <p className="text-slate-500 text-[11px]">
                   Booking <span className="font-mono font-bold text-brand-navy">{viewingReceiptPayment.booking?.reference}</span> • {viewingReceiptPayment.booking?.customerName}
+                  {viewingReceiptPayment.booking?.pricingBreakdown?.customerFacebook && (
+                    <span className="ml-1.5 inline-flex items-center font-bold text-[#0084FF] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
+                      FB: {viewingReceiptPayment.booking.pricingBreakdown.customerFacebook}
+                    </span>
+                  )}
                 </p>
               </div>
               <button
@@ -4135,6 +4174,11 @@ export const AdminDashboardPage: React.FC = () => {
                   <span className="text-slate-400 uppercase font-bold text-[9px] block">Customer Phone</span>
                   <span className="font-bold text-slate-800 text-xs block truncate">{releaseModalBooking.customerPhone}</span>
                   <span className="text-slate-500 text-[10px] block truncate">{releaseModalBooking.customerEmail}</span>
+                  {releaseModalBooking.pricingBreakdown?.customerFacebook && (
+                    <span className="text-[#0084FF] font-bold text-[10px] block truncate mt-0.5">
+                      FB: {releaseModalBooking.pricingBreakdown.customerFacebook}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -4597,6 +4641,9 @@ export const AdminDashboardPage: React.FC = () => {
                   <p className="font-bold text-slate-900 text-sm">{viewBookingModal.customerName}</p>
                   <p className="text-slate-600">Phone: <strong>{viewBookingModal.customerPhone}</strong></p>
                   <p className="text-slate-500">Email: {viewBookingModal.customerEmail}</p>
+                  {viewBookingModal.pricingBreakdown?.customerFacebook && (
+                    <p className="text-[#0084FF] font-bold">FB / Messenger: {viewBookingModal.pricingBreakdown.customerFacebook}</p>
+                  )}
                   {viewBookingModal.customerAddress && (
                     <p className="text-slate-500 truncate">Address: {viewBookingModal.customerAddress}</p>
                   )}

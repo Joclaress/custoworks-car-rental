@@ -383,9 +383,21 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                     </a>
                   </div>
                   {(booking.pricingBreakdown as any)?.customerFacebook && (
-                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-300 bg-sky-500/15 border border-sky-500/30 px-2.5 py-1 rounded-lg">
-                      <MessageSquare className="w-3 h-3 text-sky-400 shrink-0" />
-                      <span>FB / Messenger: {(booking.pricingBreakdown as any).customerFacebook}</span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-300 bg-sky-500/15 border border-sky-500/30 px-2.5 py-1 rounded-lg">
+                        <MessageSquare className="w-3 h-3 text-sky-400 shrink-0" />
+                        <span>FB / Messenger: {(booking.pricingBreakdown as any).customerFacebook}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(String((booking.pricingBreakdown as any).customerFacebook));
+                          setSuccessMsg(`Copied FB name "${(booking.pricingBreakdown as any).customerFacebook}" — you can paste it in Messenger search.`);
+                        }}
+                        className="text-[10px] font-bold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2 py-1 rounded-lg transition-colors"
+                      >
+                        Copy FB Name
+                      </button>
                     </div>
                   )}
                 </div>

@@ -191,6 +191,7 @@ export async function adminListPayments(req: Request, res: Response) {
             reference: true,
             customerName: true,
             customerEmail: true,
+            pricingBreakdown: true,
             vehicle: { select: { name: true } },
           },
         },
