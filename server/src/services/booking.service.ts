@@ -142,13 +142,19 @@ export interface CustomerInfo {
   customerName: string;
   customerEmail: string;
   customerPhone: string;
+  customerFacebook?: string | null;
   customerAddress: string | null;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
   purpose: string | null;
 }
 
-function pricingData(q: Quote) {
+function pricingData(q: Quote, customerFacebook?: string | null) {
+  const cleanFb = customerFacebook ? cleanWin1252(customerFacebook).trim() : '';
+  const breakdown: Record<string, unknown> = { ...(q as unknown as Record<string, unknown>) };
+  if (cleanFb) {
+    breakdown.customerFacebook = cleanFb;
+  }
   return {
     ratePlan: q.ratePlan,
     rentalDays: q.rentalDays,
@@ -161,7 +167,7 @@ function pricingData(q: Quote) {
     totalAmount: q.totalAmount,
     reservationFee: q.reservationFee,
     promotionId: q.promotion?.id ?? null,
-    pricingBreakdown: q as unknown as Prisma.InputJsonValue,
+    pricingBreakdown: breakdown as unknown as Prisma.InputJsonValue,
   };
 }
 
@@ -246,7 +252,7 @@ export async function createDraft(userId: string, input: DraftInput) {
             purpose: c.purpose ? cleanWin1252(c.purpose) : null,
             pickupMethod: input.pickupMethod ?? 'OFFICE',
             deliveryAddress: (input.pickupMethod ?? 'OFFICE') === 'DELIVERY' && input.deliveryAddress ? cleanWin1252(input.deliveryAddress) : null,
-            ...pricingData(quote),
+            ...pricingData(quote, c.customerFacebook ?? null),
           },
         });
         await writeFees(tx, booking.id, quote);
@@ -326,7 +332,12 @@ export async function updateDraft(
             ...(c.emergencyContactName !== undefined && { emergencyContactName: c.emergencyContactName ? cleanWin1252(c.emergencyContactName) : null }),
             ...(c.emergencyContactPhone !== undefined && { emergencyContactPhone: c.emergencyContactPhone ? cleanWin1252(c.emergencyContactPhone) : null }),
             ...(c.purpose !== undefined && { purpose: c.purpose ? cleanWin1252(c.purpose) : null }),
-            ...pricingData(quote),
+            ...pricingData(
+              quote,
+              c.customerFacebook !== undefined
+                ? c.customerFacebook
+                : ((b.pricingBreakdown as Record<string, any> | null)?.customerFacebook ?? null),
+            ),
           },
         });
         await writeFees(tx, b.id, quote);
@@ -434,7 +445,7 @@ export async function rescheduleBooking(
           q.reservationFee = Number(b.reservationFee); // reservation fee already agreed
           // Full rental amount payable upon pickup; reservation fee is held as refundable security deposit
           q.balanceDue = q.totalAmount;
-          pricing = pricingData(q);
+          pricing = pricingData(q, (b.pricingBreakdown as Record<string, any> | null)?.customerFacebook ?? null);
           await writeFees(tx, b.id, q);
         } else if (opts.totalAmount !== undefined && Number.isFinite(opts.totalAmount) && opts.totalAmount >= 0) {
           pricing = {

@@ -38,6 +38,8 @@ import {
   Download,
   ChevronDown,
   ChevronUp,
+  MessageCircle,
+  ExternalLink,
 } from 'lucide-react';
 import { format, addDays, differenceInCalendarDays, startOfDay, isSameDay } from 'date-fns';
 import { ReservationConfirmationCard } from '../components/ReservationConfirmationCard';
@@ -150,6 +152,7 @@ export const BookingWizardPage: React.FC = () => {
   const [customerName, setCustomerName] = useState<string>('');
   const [customerEmail, setCustomerEmail] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
+  const [customerFacebook, setCustomerFacebook] = useState<string>('');
   const [customerAddress, setCustomerAddress] = useState<string>('');
   const [emergencyName, setEmergencyName] = useState<string>('');
   const [emergencyPhone, setEmergencyPhone] = useState<string>('');
@@ -163,6 +166,7 @@ export const BookingWizardPage: React.FC = () => {
     name?: string;
     email?: string;
     phone?: string;
+    facebook?: string;
     address?: string;
     emergencyPhone?: string;
   }>({});
@@ -170,6 +174,7 @@ export const BookingWizardPage: React.FC = () => {
     name?: boolean;
     email?: boolean;
     phone?: boolean;
+    facebook?: boolean;
     address?: boolean;
     emergencyPhone?: boolean;
   }>({});
@@ -178,19 +183,21 @@ export const BookingWizardPage: React.FC = () => {
     name?: string;
     email?: string;
     phone?: string;
+    facebook?: string;
     address?: string;
     emergencyPhone?: string;
   }) => {
     const nameVal = (fieldValues?.name !== undefined ? fieldValues.name : customerName).trim();
     const emailVal = (fieldValues?.email !== undefined ? fieldValues.email : customerEmail).trim();
     const phoneVal = (fieldValues?.phone !== undefined ? fieldValues.phone : customerPhone).replace(/[\s\-]/g, '');
-    const addressVal = (fieldValues?.address !== undefined ? fieldValues.address : customerAddress).trim();
+    const facebookVal = (fieldValues?.facebook !== undefined ? fieldValues.facebook : customerFacebook).trim();
     const emerPhoneVal = (fieldValues?.emergencyPhone !== undefined ? fieldValues.emergencyPhone : emergencyPhone).replace(/[\s\-]/g, '');
 
     const errors: {
       name?: string;
       email?: string;
       phone?: string;
+      facebook?: string;
       address?: string;
       emergencyPhone?: string;
     } = {};
@@ -211,6 +218,12 @@ export const BookingWizardPage: React.FC = () => {
       errors.phone = 'Philippine mobile number is required.';
     } else if (!/^09\d{9}$/.test(phoneVal)) {
       errors.phone = 'Must be an 11-digit Philippine mobile number starting with 09 (e.g. 09953827972).';
+    }
+
+    if (!facebookVal) {
+      errors.facebook = 'Please enter your Facebook / Messenger name so our team can easily verify your booking on Facebook.';
+    } else if (facebookVal.length < 2) {
+      errors.facebook = 'Please enter your complete Facebook or Messenger profile name.';
     }
 
     if (emerPhoneVal && !/^09\d{9}$/.test(emerPhoneVal)) {
@@ -237,6 +250,7 @@ export const BookingWizardPage: React.FC = () => {
   const [paymentReceiptFile, setPaymentReceiptFile] = useState<File | null>(null);
   const [paymentReceiptPreview, setPaymentReceiptPreview] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+  const [refCopied, setRefCopied] = useState<boolean>(false);
 
   // Calendar Busy Dates & Live Fleet Units for Accurate Per-Unit Availability
   const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
@@ -379,6 +393,7 @@ export const BookingWizardPage: React.FC = () => {
             if (b.customerName) setCustomerName(b.customerName);
             if (b.customerEmail) setCustomerEmail(b.customerEmail);
             if (b.customerPhone) setCustomerPhone(b.customerPhone);
+            if (b.pricingBreakdown?.customerFacebook) setCustomerFacebook(String(b.pricingBreakdown.customerFacebook));
             if (b.customerAddress) setCustomerAddress(b.customerAddress);
             if (b.deliveryAddress) setDeliveryAddress(b.deliveryAddress);
             if (b.pickupMethod === 'OFFICE' || b.pickupMethod === 'DELIVERY') setPickupMethod(b.pickupMethod);
@@ -719,6 +734,7 @@ export const BookingWizardPage: React.FC = () => {
       name: true,
       email: true,
       phone: true,
+      facebook: true,
       address: true,
       emergencyPhone: true,
     });
@@ -766,6 +782,7 @@ export const BookingWizardPage: React.FC = () => {
         customerName: customerName.trim(),
         customerEmail: customerEmail.trim(),
         customerPhone: customerPhone.trim(),
+        customerFacebook: customerFacebook.trim() || null,
         customerAddress: customerAddress.trim() || 'Naga City / Bicol Region',
         emergencyContactName: emergencyName.trim() || null,
         emergencyContactPhone: emergencyPhone.trim() || null,
@@ -1504,7 +1521,7 @@ export const BookingWizardPage: React.FC = () => {
                   <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
                   <div>
                     <span className="block font-black text-sm text-red-900">Please correct the highlighted fields below</span>
-                    <span className="font-medium text-red-700">Valid name, email, and 11-digit Philippine mobile number starting with 09 are required.</span>
+                    <span className="font-medium text-red-700">Valid name, 11-digit Philippine mobile number, email, and Facebook / Messenger name are required.</span>
                   </div>
                 </div>
               )}
@@ -1585,7 +1602,7 @@ export const BookingWizardPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="sm:col-span-2">
+                <div>
                   <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1 flex items-center justify-between">
                     <span>Email Address (For Confirmation & Contract) *</span>
                     {renterErrors.email && (
@@ -1617,6 +1634,48 @@ export const BookingWizardPage: React.FC = () => {
                   {renterErrors.email && (
                     <p className="text-red-600 text-xs mt-1.5 flex items-center gap-1 font-bold">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {renterErrors.email}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1 flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <span>Facebook / Messenger Name *</span>
+                    </span>
+                    {renterErrors.facebook && (
+                      <span className="text-red-500 text-[11px] font-semibold lowercase tracking-normal">required</span>
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    value={customerFacebook}
+                    onChange={(e) => {
+                      setCustomerFacebook(e.target.value);
+                      if (renterTouched.facebook) {
+                        const errs = validateRenterInfo({ facebook: e.target.value });
+                        setRenterErrors((prev) => ({ ...prev, facebook: errs.facebook }));
+                      }
+                    }}
+                    onBlur={() => {
+                      setRenterTouched((prev) => ({ ...prev, facebook: true }));
+                      const errs = validateRenterInfo({ facebook: customerFacebook });
+                      setRenterErrors((prev) => ({ ...prev, facebook: errs.facebook }));
+                    }}
+                    placeholder="e.g. Juan Dela Cruz (FB profile name)"
+                    className={`w-full rounded-xl p-2.5 font-medium transition-all focus:outline-none ${
+                      renterErrors.facebook
+                        ? 'bg-red-50/50 border-2 border-red-500 focus:ring-2 focus:ring-red-400'
+                        : 'bg-slate-50 border border-slate-300 focus:ring-2 focus:ring-brand-blue'
+                    }`}
+                  />
+                  {renterErrors.facebook ? (
+                    <p className="text-red-600 text-xs mt-1.5 flex items-center gap-1 font-bold">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {renterErrors.facebook}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Enter the exact Facebook / Messenger name you will use to message <strong>Custoworks Car Rental</strong>.
                     </p>
                   )}
                 </div>
@@ -1813,23 +1872,61 @@ export const BookingWizardPage: React.FC = () => {
           <form onSubmit={handleUploadPayment} className="space-y-6">
             <div className="space-y-6">
               {/* Vehicle Hold Placed Banner */}
-              {createdBooking?.reference && (
-                <div className="bg-gradient-to-r from-brand-navy to-slate-900 text-white p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md border border-blue-900/40">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300 font-bold">
-                      <Receipt className="w-5 h-5" />
+              {createdBooking?.reference && (() => {
+                const fbName = customerFacebook.trim() || (createdBooking?.pricingBreakdown as any)?.customerFacebook || '';
+                const refMsg = `Hello Custoworks Car Rental! Here is my Booking Reference #: ${createdBooking.reference}\nName: ${customerName || createdBooking.customerName || ''}${fbName ? `\nFacebook Name: ${fbName}` : ''}\nVehicle: ${selectedVehicle?.name || ''}`;
+                const fbMessengerLink = `https://m.me/CustoWorkss?text=${encodeURIComponent(refMsg)}`;
+                return (
+                  <div className="bg-gradient-to-r from-brand-navy to-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-md border border-blue-900/40 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300 font-bold shrink-0">
+                          <Receipt className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-blue-200 uppercase font-semibold">Official Booking Reference #</p>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="text-xl font-black font-mono tracking-wider text-amber-300">{createdBooking.reference}</p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(createdBooking.reference);
+                                setRefCopied(true);
+                                setTimeout(() => setRefCopied(false), 2000);
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold bg-white/10 hover:bg-white/20 text-white border border-white/20 px-2.5 py-1 rounded-lg transition-colors"
+                            >
+                              {refCopied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-blue-300" />}
+                              <span>{refCopied ? 'Copied!' : 'Copy Ref #'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-3.5 py-1.5 rounded-full font-bold self-start sm:self-auto flex items-center gap-1.5 shrink-0">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>Schedule Locked (30-Minute Hold)</span>
+                      </span>
                     </div>
-                    <div>
-                      <p className="text-[11px] text-blue-200 uppercase font-semibold">Official Booking Reference #</p>
-                      <p className="text-xl font-black font-mono tracking-wider text-amber-300">{createdBooking.reference}</p>
+
+                    <div className="bg-blue-500/15 border border-blue-400/30 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                      <p className="text-blue-100 leading-snug">
+                        <strong className="text-amber-300">📌 Important:</strong> After submitting payment &amp; IDs, please send your Reference # (<strong className="font-mono text-white">{createdBooking.reference}</strong>) to our Facebook Page <strong>Custoworks Car Rental</strong> for faster verification.
+                      </p>
+                      <a
+                        href={fbMessengerLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => navigator.clipboard?.writeText(refMsg).catch(() => {})}
+                        className="shrink-0 inline-flex items-center justify-center gap-1.5 bg-[#0084FF] hover:bg-[#0073e6] text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-sm transition-colors"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>Send Ref # to FB Page</span>
+                        <ExternalLink className="w-3 h-3 opacity-80" />
+                      </a>
                     </div>
                   </div>
-                  <span className="text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-3.5 py-1.5 rounded-full font-bold self-start sm:self-auto flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>Schedule Locked (30-Minute Hold)</span>
-                  </span>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Two-Column Layout: Financials & Payment Verification */}
               <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
@@ -2367,6 +2464,7 @@ export const BookingWizardPage: React.FC = () => {
               reservationFee={quote?.reservationFee || 1000}
               customerName={customerName}
               customerPhone={customerPhone}
+              customerFacebook={customerFacebook || (createdBooking?.pricingBreakdown as any)?.customerFacebook}
               onTrackClick={() => navigate(`/track?ref=${createdBooking?.reference}`)}
             />
 
@@ -2374,8 +2472,11 @@ export const BookingWizardPage: React.FC = () => {
             <div className="bg-white border border-slate-200 rounded-2xl p-5 max-w-xl mx-auto text-left text-xs space-y-3 shadow-xs">
               <h4 className="font-extrabold text-slate-900 text-sm">What Happens Next?</h4>
               <ol className="space-y-2 list-decimal list-inside text-slate-600">
-                <li>Our Naga City dispatch team verifies your {formatPeso(quote?.reservationFee || 1000)} reservation receipt.</li>
-                <li>Your booking status automatically updates to <strong>Confirmed & Accepted</strong>.</li>
+                <li>
+                  <strong>Send your Reference # (<span className="font-mono text-brand-blue">{createdBooking?.reference || 'CW-PENDING'}</span>)</strong> to our official Facebook Page (<strong>Custoworks Car Rental</strong>) using the blue Messenger button above so we can prioritize your approval.
+                </li>
+                <li>Our Naga City dispatch team verifies your {formatPeso(quote?.reservationFee || 1000)} reservation receipt &amp; IDs.</li>
+                <li>Your booking status automatically updates to <strong>Confirmed &amp; Accepted</strong>.</li>
                 <li>Pay the remaining balance upon pickup or handover beside SM City Naga.</li>
               </ol>
             </div>

@@ -432,6 +432,7 @@ export const TrackBookingPage: React.FC = () => {
                     reservationFee={booking.reservationFee || 1000}
                     customerName={booking.customerName}
                     customerPhone={booking.customerPhone}
+                    customerFacebook={booking.pricingBreakdown?.customerFacebook}
                   />
                 </div>
               )}

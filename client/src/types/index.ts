@@ -221,6 +221,7 @@ export interface Booking {
   discount: number;
   totalAmount: number;
   reservationFee: number;
+  pricingBreakdown?: Record<string, any> | null;
   createdAt?: string;
   submittedAt?: string | null;
   confirmedAt?: string | null;

@@ -382,6 +382,12 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                       <Mail className="w-3 h-3" /> {booking.customerEmail}
                     </a>
                   </div>
+                  {(booking.pricingBreakdown as any)?.customerFacebook && (
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-300 bg-sky-500/15 border border-sky-500/30 px-2.5 py-1 rounded-lg">
+                      <MessageSquare className="w-3 h-3 text-sky-400 shrink-0" />
+                      <span>FB / Messenger: {(booking.pricingBreakdown as any).customerFacebook}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">

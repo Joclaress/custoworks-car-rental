@@ -323,6 +323,12 @@ export const AdminBookingPipeline: React.FC<AdminBookingPipelineProps> = ({
                           >
                             <Phone className="w-3 h-3" /> {b.customerPhone}
                           </a>
+                          {(b.pricingBreakdown as any)?.customerFacebook && (
+                            <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-300 mt-0.5 ml-2">
+                              <MessageSquare className="w-3 h-3 text-sky-400 shrink-0" />
+                              <span className="truncate max-w-[180px]">FB: {(b.pricingBreakdown as any).customerFacebook}</span>
+                            </p>
+                          )}
                         </div>
 
                         <div className="text-right shrink-0">

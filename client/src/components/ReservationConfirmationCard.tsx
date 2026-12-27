@@ -30,6 +30,7 @@ interface ReservationConfirmationCardProps {
   reservationFee?: number | string;
   customerName?: string;
   customerPhone?: string;
+  customerFacebook?: string;
   onTrackClick?: () => void;
 }
 
@@ -44,9 +45,11 @@ export const ReservationConfirmationCard: React.FC<ReservationConfirmationCardPr
   reservationFee = 1000,
   customerName,
   customerPhone,
+  customerFacebook,
   onTrackClick,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [messageCopied, setMessageCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
 
@@ -79,14 +82,23 @@ export const ReservationConfirmationCard: React.FC<ReservationConfirmationCardPr
     window.print();
   };
 
-  // Pre-filled message for chat
+  // Pre-filled message for Facebook Page / Messenger / WhatsApp
+  const fbLine = customerFacebook ? ` | FB: ${customerFacebook}` : '';
+  const nameLine = customerName ? ` | Name: ${customerName}` : '';
   const chatMessage = isConfirmed
-    ? `Hello Custoworks Dispatch! My reservation ${reference} (${vehicleName}) is CONFIRMED. I would like to coordinate vehicle release / pickup schedule.`
-    : `Hello Custoworks Dispatch! I have submitted a reservation with tracking number ${reference} (${vehicleName}). Please assist me with my booking.`;
+    ? `Hello Custoworks Car Rental! My Booking Reference # is ${reference} (${vehicleName}${nameLine}${fbLine}) — CONFIRMED. I would like to coordinate vehicle release / pickup.`
+    : `Hello Custoworks Car Rental! Here is my Booking Reference #: ${reference} (${vehicleName}${nameLine}${fbLine}). Please verify my reservation.`;
 
-  const messengerUrl = `https://m.me/CustoWorkss`;
+  const messengerUrl = `https://m.me/CustoWorkss?text=${encodeURIComponent(chatMessage)}`;
+  const facebookPageUrl = `https://www.facebook.com/CustoWorkss`;
   const whatsappUrl = `https://wa.me/639617225326?text=${encodeURIComponent(chatMessage)}`;
   const smsUrl = `sms:09617225326?body=${encodeURIComponent(chatMessage)}`;
+
+  const handleCopyAndSendFb = () => {
+    navigator.clipboard?.writeText(chatMessage).catch(() => {});
+    setMessageCopied(true);
+    setTimeout(() => setMessageCopied(false), 4000);
+  };
 
   return (
     <div className="space-y-6 max-w-xl mx-auto text-left">
@@ -135,10 +147,10 @@ export const ReservationConfirmationCard: React.FC<ReservationConfirmationCardPr
           <div className="bg-white/90 p-3 rounded-xl border border-amber-200/80 shadow-xs flex flex-col justify-between">
             <div>
               <span className="font-extrabold text-amber-900 block text-xs mb-1">
-                💬 Step 3: Direct Chat
+                💬 Step 3: Send Ref # on FB
               </span>
               <p className="text-[11px] text-slate-600 leading-snug">
-                When accepted, chat directly with dispatch on Messenger / WhatsApp for pickup instructions!
+                Send your Reference # (<strong>{reference}</strong>) to our <strong>Custoworks Car Rental</strong> Facebook Page so we can approve fast!
               </p>
             </div>
           </div>
@@ -252,6 +264,23 @@ export const ReservationConfirmationCard: React.FC<ReservationConfirmationCardPr
               <span className="font-semibold text-slate-200 block mt-0.5">{formatDate(returnAt)}</span>
             </div>
           )}
+
+          {(customerName || customerFacebook) && (
+            <div className="bg-white/5 p-3 rounded-xl border border-white/5 col-span-2 flex flex-wrap items-center justify-between gap-2">
+              {customerName && (
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Renter Name</span>
+                  <span className="font-bold text-white block mt-0.5">{customerName}</span>
+                </div>
+              )}
+              {customerFacebook && (
+                <div>
+                  <span className="text-blue-300 block text-[10px] uppercase font-bold">Facebook / Messenger Name</span>
+                  <span className="font-bold text-sky-300 block mt-0.5">{customerFacebook}</span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Custoworks Dispatch & Pickup Address */}
@@ -320,38 +349,48 @@ export const ReservationConfirmationCard: React.FC<ReservationConfirmationCardPr
           </div>
 
           <div className="flex-1">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h4 className="font-black text-slate-900 text-base">
-                {isConfirmed ? '🎉 Reservation Accepted! Chat With Us Now' : '💬 Need Help? Chat with Naga Dispatch'}
+                {isConfirmed
+                  ? '🎉 Reservation Accepted! Message Our Facebook Page'
+                  : '📲 Required Next Step: Send Reference # to Our Facebook Page'}
               </h4>
-              {isConfirmed && (
-                <span className="text-[10px] bg-emerald-600 text-white font-extrabold px-2 py-0.5 rounded-full uppercase">
-                  Ready
-                </span>
-              )}
+              <span
+                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase ${
+                  isConfirmed ? 'bg-emerald-600 text-white' : 'bg-[#0084FF] text-white'
+                }`}
+              >
+                {isConfirmed ? 'Ready' : 'Action Needed'}
+              </span>
             </div>
 
             <p className="text-xs text-slate-600 mt-1 leading-relaxed">
               {isConfirmed
-                ? 'Your vehicle has been locked and confirmed by our dispatch team! Tap below to open a direct chat on Facebook Messenger or WhatsApp to coordinate your pickup time, send flight details, or request gate handover.'
-                : 'Have questions about your booking requirements or receipt? Connect directly with our Naga City dispatch staff. Your tracking number is pre-filled automatically!'}
+                ? 'Your vehicle has been locked and confirmed! Tap below to send your Reference # to our Custoworks Car Rental Facebook Page to coordinate your pickup time or handover.'
+                : `Please send your Booking Reference # (${reference}) to our official Facebook Page (Custoworks Car Rental) so our admin can immediately match your chat and approve your booking!`}
             </p>
+            {messageCopied && (
+              <p className="text-[11px] font-bold text-emerald-700 bg-emerald-100/80 border border-emerald-300 rounded-lg px-2.5 py-1.5 mt-2">
+                ✓ Message with Reference # {reference} copied! If Messenger opens blank, just Paste &amp; Send.
+              </p>
+            )}
           </div>
         </div>
 
         {/* Direct 1-Click Chat Action Buttons */}
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          {/* Messenger */}
+          {/* Messenger — Primary CTA */}
           <a
             href={messengerUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="bg-[#0084FF] hover:bg-[#0073e6] text-white font-bold text-xs py-3 px-3 rounded-xl flex items-center justify-center gap-2 shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02]"
+            onClick={handleCopyAndSendFb}
+            className="bg-[#0084FF] hover:bg-[#0073e6] text-white font-extrabold text-xs py-3 px-3 rounded-xl flex items-center justify-center gap-2 shadow-md shadow-blue-500/25 transition-all hover:scale-[1.02]"
           >
             <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24">
               <path d="M12 2C6.477 2 2 6.145 2 11.258c0 2.91 1.455 5.512 3.734 7.207V22l3.398-1.865c.91.252 1.874.388 2.868.388 5.523 0 10-4.145 10-9.258C22 6.145 17.523 2 12 2zm1.066 12.443l-2.556-2.727-4.992 2.727 5.492-5.83 2.62 2.727 4.928-2.727-5.492 5.83z"/>
             </svg>
-            <span>Chat on Messenger</span>
+            <span>Send Ref # on Messenger</span>
             <ExternalLink className="w-3 h-3 opacity-70" />
           </a>
 
@@ -365,7 +404,7 @@ export const ReservationConfirmationCard: React.FC<ReservationConfirmationCardPr
             <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24">
               <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766 0-3.18-2.586-5.771-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.007c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.303-.058.116-.087.188-.173.289l-.26.302c-.087.086-.177.18-.076.353.101.173.45 0.742.965 1.201.662.591 1.221.774 1.394.86.173.086.275.072.376-.044.101-.116.433-.506.549-.679.116-.173.231-.144.39-.086s1.011.477 1.184.564c.173.086.289.13.332.202.043.072.043.419-.101.824z"/>
             </svg>
-            <span>Chat on WhatsApp</span>
+            <span>Send on WhatsApp</span>
             <ExternalLink className="w-3 h-3 opacity-70" />
           </a>
 
@@ -377,6 +416,27 @@ export const ReservationConfirmationCard: React.FC<ReservationConfirmationCardPr
             <Phone className="w-4 h-4 text-amber-400 shrink-0" />
             <span>Call 0961 722 5326</span>
           </a>
+        </div>
+
+        <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-slate-500 pt-2 border-t border-blue-200/60">
+          <span>
+            Official FB Page:{' '}
+            <a
+              href={facebookPageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-[#0084FF] hover:underline"
+            >
+              fb.com/CustoWorkss
+            </a>
+          </span>
+          <button
+            type="button"
+            onClick={handleCopyAndSendFb}
+            className="font-bold text-slate-700 hover:text-brand-blue underline"
+          >
+            Copy Full Message
+          </button>
         </div>
       </div>
 
