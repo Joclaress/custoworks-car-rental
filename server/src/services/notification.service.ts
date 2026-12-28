@@ -464,7 +464,8 @@ export async function notifyAdminBookingAlert(
 
     const adminEmails = getAdminNotifyRecipients();
     const sched = `${formatManila(b.pickupAt)} → ${formatManila(b.returnAt)}`;
-    const balanceDue = Math.max(0, Number(b.totalAmount) - Number(b.reservationFee));
+    // The PHP 1,000 reservation fee serves as the refundable security deposit (NOT deducted from rental balance)
+    const balanceDue = Math.max(0, Number(b.totalAmount));
     const customerFacebook = String((b.pricingBreakdown as Record<string, any> | null)?.customerFacebook || '').trim();
     const exactRoute = String((b.pricingBreakdown as Record<string, any> | null)?.exactRoute || '').trim();
 
@@ -499,8 +500,11 @@ export async function notifyAdminBookingAlert(
     const html = `
       <!doctype html>
       <html>
-      <body style="margin: 0; background-color: #f3f5f9; font-family: Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif; padding: 24px;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 620px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+      <body style="margin: 0; padding: 0; background-color: #f3f5f9; font-family: Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color: #f3f5f9; width: 100%;">
+          <tr>
+            <td align="center" style="padding: 24px 12px;">
+              <table width="620" cellpadding="0" cellspacing="0" role="presentation" style="width: 100%; max-width: 620px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.08); text-align: left;">
           <tr>
             <td style="background: linear-gradient(135deg, #0b1f4b 0%, #1e3a8a 100%); padding: 24px; color: #ffffff; text-align: left;">
               <span style="background: #f59e0b; color: #0f172a; font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.05em; display: inline-block; margin-bottom: 8px;">
@@ -602,12 +606,17 @@ export async function notifyAdminBookingAlert(
                     <td style="text-align: right; font-weight: 900; font-size: 18px; color: #047857;">₱${Number(b.totalAmount).toLocaleString()}</td>
                   </tr>
                   <tr>
-                    <td style="color: #065f46; font-weight: 600; font-size: 12px;">Reservation Fee / Deposit:</td>
+                    <td style="color: #065f46; font-weight: 600; font-size: 12px;">Reservation Fee (Refundable Security Deposit):</td>
                     <td style="text-align: right; font-weight: 800; font-size: 14px; color: #0f172a;">₱${Number(b.reservationFee).toLocaleString()}</td>
                   </tr>
                   <tr>
-                    <td style="color: #065f46; font-weight: 600; font-size: 12px;">Balance Due on Release:</td>
-                    <td style="text-align: right; font-weight: 800; font-size: 14px; color: #1e3a8a;">₱${balanceDue.toLocaleString()}</td>
+                    <td style="color: #065f46; font-weight: 700; font-size: 13px;">Balance Due on Release (Full Rental):</td>
+                    <td style="text-align: right; font-weight: 900; font-size: 16px; color: #1e3a8a;">₱${balanceDue.toLocaleString()}</td>
+                  </tr>
+                  <tr>
+                    <td colspan="2" style="color: #047857; font-size: 11px; padding-top: 4px;">
+                      * The ₱${Number(b.reservationFee).toLocaleString()} reservation fee is held as a refundable security deposit (not deducted from rental balance) and returned upon clean vehicle return.
+                    </td>
                   </tr>
                 </table>
               </div>
@@ -625,6 +634,9 @@ export async function notifyAdminBookingAlert(
             <td style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 24px; text-align: center; font-size: 11px; color: #64748b;">
               <strong>Custoworks Car Rental Services</strong> · Carnation St. CBD II Brgy. Triangulo (Beside SM), Naga City<br />
               Hotlines: 0961 722 5326 / 0995 382 7972 · custoworks1@gmail.com
+            </td>
+          </tr>
+              </table>
             </td>
           </tr>
         </table>
@@ -672,8 +684,11 @@ export async function notifyAdminPartnerApplicationAlert(app: any) {
     const html = `
       <!doctype html>
       <html>
-      <body style="margin: 0; background-color: #f3f5f9; font-family: Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif; padding: 24px;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 620px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+      <body style="margin: 0; padding: 0; background-color: #f3f5f9; font-family: Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color: #f3f5f9; width: 100%;">
+          <tr>
+            <td align="center" style="padding: 24px 12px;">
+              <table width="620" cellpadding="0" cellspacing="0" role="presentation" style="width: 100%; max-width: 620px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.08); text-align: left;">
           <tr>
             <td style="background: linear-gradient(135deg, #064e3b 0%, #047857 100%); padding: 24px; color: #ffffff; text-align: left;">
               <span style="background: #10b981; color: #064e3b; font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.05em; display: inline-block; margin-bottom: 8px;">
@@ -752,6 +767,9 @@ export async function notifyAdminPartnerApplicationAlert(app: any) {
             <td style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 24px; text-align: center; font-size: 11px; color: #64748b;">
               <strong>Custoworks Car Rental Services</strong> · Carnation St. CBD II Brgy. Triangulo (Beside SM), Naga City<br />
               Tie-Up Fleet Partnership Program · custoworks1@gmail.com
+            </td>
+          </tr>
+              </table>
             </td>
           </tr>
         </table>
