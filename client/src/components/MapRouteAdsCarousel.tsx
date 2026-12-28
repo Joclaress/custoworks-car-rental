@@ -1,19 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { api } from '../lib/api';
 import {
-  Sparkles,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   PhoneCall,
   Megaphone,
   CheckCircle,
-  Building2,
-  Utensils,
-  Compass,
-  ShoppingBag,
   X,
   Send,
+  BadgeCheck,
+  MapPin,
+  Gift,
+  ArrowRight,
 } from 'lucide-react';
 
 export interface RouteAdSlide {
@@ -31,68 +30,59 @@ export interface RouteAdSlide {
   phone?: string;
 }
 
-const ROUTE_AD_SLIDES: RouteAdSlide[] = [
-  {
-    id: 'custoworks-carwash',
-    category: 'AUTOCARE',
-    categoryLabel: 'Carwash & Detailing Partner',
-    title: 'Custoworks Carwash and Detailing | Naga City',
-    location: 'Beside SM City Naga, CBD II Triangulo',
-    image: '/images/carwash.jpg',
-    description: 'Snow foam wash, deep interior sanitization, and showroom detailing for your vehicle along your trip.',
-    perk: '🎁 Free Tire Dressing & Priority Wash Lane for Custoworks Renters',
-    isAvailable: false,
-    businessName: 'Custoworks Carwash Naga',
-    actionUrl: 'https://www.facebook.com/profile.php?id=61586727264046',
-    phone: '0961 722 5326',
-  },
+const DEFAULT_ACTIVE_SLIDE: RouteAdSlide = {
+  id: 'custoworks-carwash',
+  category: 'AUTOCARE',
+  categoryLabel: 'Carwash & Detailing',
+  title: 'Custoworks Carwash & Detailing',
+  location: 'Beside SM City Naga, CBD II Triangulo',
+  image: '/images/carwash.jpg',
+  description: 'Snow foam wash, deep interior sanitization, and showroom detailing before or after your trip.',
+  perk: 'Priority Fast Lane Wash & Free Tire Dressing for Custoworks Renters',
+  isAvailable: false,
+  businessName: 'Custoworks Carwash Naga',
+  actionUrl: 'https://www.facebook.com/profile.php?id=61586727264046',
+  phone: '0961 722 5326',
+};
+
+const OPEN_ROUTE_SLIDES: RouteAdSlide[] = [
   {
     id: 'ad-hotel-slot',
     category: 'HOTEL',
-    categoryLabel: 'Hotel & Resort Partner Slot',
-    title: 'Promote Your Hotel / Beach Resort on this Route',
+    categoryLabel: 'Hotels & Resorts',
+    title: 'Feature Your Hotel or Resort Here',
     location: 'Naga City, Caramoan, or Albay',
     image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
-    description: '5,000+ travelers rent cars and airport shuttles every month. Reach tourists needing rooms and villas.',
-    perk: '📢 Available Route Ad Slot: 10% Off or Free Guest Parking Perk for Renters',
+    description: 'Reach 5,000+ monthly travelers booking cars & airport shuttles across Bicol.',
+    perk: '14-Day Free Trial · Flat ₱3,000/mo · 0% Commission',
     isAvailable: true,
   },
   {
     id: 'ad-food-slot',
     category: 'FOOD',
-    categoryLabel: 'Restaurant & Dining Pitstop Slot',
-    title: 'Authentic Bicol Cuisine & Highway Travelers Pitstop',
-    location: 'Magsaysay Ave, Centro Naga, or Maharlika Highway',
+    categoryLabel: 'Dining & Cafes',
+    title: 'Promote Your Restaurant or Cafe',
+    location: 'Magsaysay Ave, Centro Naga, or Maharlika Hwy',
     image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80',
-    description: 'Feature your restaurant, cafe, or grill to hungry tourists and families traversing provincial roads.',
-    perk: '📢 Available Route Ad Slot: Free Appetizer or Special Discount for Renters',
+    description: 'Attract hungry road trippers and families exploring Naga City and Camarines Sur.',
+    perk: '14-Day Free Trial · Offer a renter perk & grow foot traffic',
     isAvailable: true,
   },
   {
     id: 'ad-adventure-slot',
     category: 'ADVENTURE',
-    categoryLabel: 'Adventure & Tour Operator Slot',
-    title: 'Caramoan Island Hopping & Mayon ATV Tours',
-    location: 'Caramoan Peninsula, CWC Pili, or Mt. Mayon',
+    categoryLabel: 'Tours & Adventure',
+    title: 'Showcase Island Hopping & Mayon Tours',
+    location: 'Caramoan, CWC Pili, or Mt. Mayon',
     image: 'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=800&q=80',
-    description: 'Connect directly with active adventurers who have rental vehicles and need outdoor tour packages.',
-    perk: '📢 Available Route Ad Slot: Exclusive Tour Package Voucher for Renters',
-    isAvailable: true,
-  },
-  {
-    id: 'ad-pasalubong-slot',
-    category: 'RETAIL',
-    categoryLabel: 'Local Pasalubong & Delicacies Slot',
-    title: 'Bicol Delicacies & Pili Nut Pasalubong Center',
-    location: 'Naga City & Camarines Sur Hubs',
-    image: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=800&q=80',
-    description: 'Every guest buys pili delicacies and native crafts before taking the plane or driving home.',
-    perk: '📢 Available Route Ad Slot: 5% Off Pasalubong Box for Custoworks Renters',
+    description: 'Connect directly with self-drive & chauffeur guests planning their Bicol itinerary.',
+    perk: '14-Day Free Trial · Direct inquiries to your page or phone',
     isAvailable: true,
   },
 ];
 
 export const MapRouteAdsCarousel: React.FC = () => {
+  const [liveSlides, setLiveSlides] = useState<RouteAdSlide[]>([]);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -101,24 +91,59 @@ export const MapRouteAdsCarousel: React.FC = () => {
   const [inquiryPhone, setInquiryPhone] = useState('');
   const [inquirySlot, setInquirySlot] = useState('');
 
-  // Auto-play slider every 5.5 seconds
+  useEffect(() => {
+    api
+      .get<{ sponsors?: any[] }>('/sponsors')
+      .then((res) => {
+        if (!Array.isArray(res?.sponsors) || res.sponsors.length === 0) return;
+        const mapped: RouteAdSlide[] = res.sponsors.map((s) => {
+          const rawImg = s.imageUrl;
+          const img = rawImg
+            ? rawImg.startsWith('http') || rawImg.startsWith('/images/')
+              ? rawImg
+              : api.getFileUrl(rawImg)
+            : '/images/carwash.jpg';
+          return {
+            id: s.id,
+            category: s.category || 'AUTOCARE',
+            categoryLabel: s.categoryLabel || 'Verified Partner',
+            title: s.adHeadline || s.businessName,
+            location: s.location || 'Naga City, Camarines Sur',
+            image: img,
+            description: s.tagline || s.notes || 'Official Custoworks local travel partner.',
+            perk: s.proposedPerk || 'Exclusive privilege for Custoworks renters',
+            isAvailable: false,
+            businessName: s.businessName,
+            actionUrl: s.websiteUrl || undefined,
+            phone: s.phone || '0961 722 5326',
+          };
+        });
+        setLiveSlides(mapped);
+      })
+      .catch(() => {});
+  }, []);
+
+  const slides = useMemo(() => {
+    const active = liveSlides.length > 0 ? liveSlides : [DEFAULT_ACTIVE_SLIDE];
+    return [...active, ...OPEN_ROUTE_SLIDES];
+  }, [liveSlides]);
+
+  useEffect(() => {
+    if (currentSlide >= slides.length) setCurrentSlide(0);
+  }, [slides.length, currentSlide]);
+
   useEffect(() => {
     if (isPaused || isModalOpen) return;
     const interval = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % ROUTE_AD_SLIDES.length);
-    }, 5500);
+      setCurrentSlide((prev) => (prev + 1) % slides.length);
+    }, 6000);
     return () => clearInterval(interval);
-  }, [isPaused, isModalOpen]);
+  }, [isPaused, isModalOpen, slides.length]);
 
-  const slide = ROUTE_AD_SLIDES[currentSlide];
+  const slide = slides[currentSlide] || slides[0];
 
-  const handleNext = () => {
-    setCurrentSlide((prev) => (prev + 1) % ROUTE_AD_SLIDES.length);
-  };
-
-  const handlePrev = () => {
-    setCurrentSlide((prev) => (prev - 1 + ROUTE_AD_SLIDES.length) % ROUTE_AD_SLIDES.length);
-  };
+  const handleNext = () => setCurrentSlide((prev) => (prev + 1) % slides.length);
+  const handlePrev = () => setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
 
   const openInquiryForSlot = (slotTitle: string) => {
     setInquirySlot(slotTitle);
@@ -128,37 +153,51 @@ export const MapRouteAdsCarousel: React.FC = () => {
 
   return (
     <div
-      className="relative bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 rounded-2xl p-3 sm:p-4 text-white shadow-md border border-blue-900/60 overflow-hidden"
+      className="relative bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden text-left"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
-      {/* Top Header & Pagination Indicator */}
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 text-xs">
-        <div className="flex items-center gap-1.5 font-extrabold text-amber-300">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span className="text-[11px] uppercase tracking-wider">
-            Route Partner Sponsors & Renter Perks
+      {/* Subtle Top Bar */}
+      <div className="px-4 py-2 bg-slate-50/90 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-brand-navy">
+            <span className={`w-1.5 h-1.5 rounded-full ${slide.isAvailable ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+            <span>{slide.isAvailable ? 'Partner Opportunity' : 'Featured Local Partner'}</span>
+          </span>
+          <span className="text-slate-300 hidden sm:inline">•</span>
+          <span className="text-[10px] font-semibold text-slate-500 hidden sm:inline truncate">
+            {slide.categoryLabel}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] text-slate-400 font-bold">
-            Ad Slot {currentSlide + 1} of {ROUTE_AD_SLIDES.length}
-          </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden sm:flex items-center gap-1">
+            {slides.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setCurrentSlide(idx)}
+                aria-label={`Partner slide ${idx + 1}`}
+                className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                  idx === currentSlide ? 'w-5 bg-brand-blue' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                }`}
+              />
+            ))}
+          </div>
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={handlePrev}
-              title="Previous Ad Slot"
-              className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all"
+              title="Previous partner"
+              className="p-1 rounded-lg bg-white border border-slate-200 hover:border-slate-300 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={handleNext}
-              title="Next Ad Slot"
-              className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all"
+              title="Next partner"
+              className="p-1 rounded-lg bg-white border border-slate-200 hover:border-slate-300 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -166,56 +205,53 @@ export const MapRouteAdsCarousel: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Slide Card */}
-      <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 transition-all duration-300">
-        {/* Slide Image */}
-        <div className="relative w-full sm:w-28 sm:h-24 h-28 shrink-0 rounded-xl overflow-hidden bg-slate-800 border border-white/15">
-          <img
-            src={slide.image}
-            alt={slide.title}
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute top-1 left-1 bg-black/70 backdrop-blur-xs px-2 py-0.5 rounded-md text-[9px] font-black uppercase text-amber-300">
+      {/* Main Horizontal Spotlight Body */}
+      <div className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4">
+        {/* Thumbnail */}
+        <div className="relative w-full sm:w-32 h-32 sm:h-22 shrink-0 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80">
+          <img src={slide.image} alt={slide.title} className="w-full h-full object-cover" />
+          <span className="sm:hidden absolute top-2 left-2 bg-slate-950/75 backdrop-blur-xs text-white text-[9px] font-bold px-2 py-0.5 rounded-full">
             {slide.categoryLabel}
-          </div>
+          </span>
         </div>
 
-        {/* Slide Content */}
-        <div className="flex-1 min-w-0 space-y-1 w-full text-left">
+        {/* Details */}
+        <div className="flex-1 min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="font-black text-sm text-white truncate max-w-full">
-              {slide.title}
-            </h4>
+            <h4 className="font-black text-sm text-slate-950 truncate">{slide.title}</h4>
             {!slide.isAvailable ? (
-              <span className="inline-flex items-center gap-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full text-[10px] font-bold">
-                <CheckCircle className="w-3 h-3" /> Verified Partner
+              <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full text-[10px] font-extrabold">
+                <BadgeCheck className="w-3 h-3" /> Verified
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full text-[10px] font-bold">
-                <Megaphone className="w-3 h-3" /> Open Sponsor Slot
+              <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full text-[10px] font-extrabold">
+                Open Slot
               </span>
             )}
           </div>
 
-          <p className="text-[11px] text-slate-300 line-clamp-1">
-            📍 {slide.location} · {slide.description}
+          <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
+            <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+            <span className="truncate">{slide.location} — {slide.description}</span>
           </p>
 
-          <div className="inline-block bg-blue-500/15 border border-blue-400/30 rounded-lg px-2.5 py-1 text-[11px] font-bold text-blue-200">
-            {slide.perk}
+          <div className="inline-flex items-center gap-1.5 bg-blue-50/80 border border-blue-200/70 rounded-lg px-2.5 py-1 text-[11px] font-bold text-brand-navy max-w-full">
+            <Gift className="w-3.5 h-3.5 text-brand-blue shrink-0" />
+            <span className="truncate">{slide.perk}</span>
           </div>
         </div>
 
-        {/* Action Button */}
+        {/* Clean CTA */}
         <div className="shrink-0 w-full sm:w-auto">
           {!slide.isAvailable ? (
             <div className="flex items-center gap-2">
               {slide.phone && (
                 <a
-                  href={`tel:${slide.phone}`}
-                  className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition-all"
+                  href={`tel:${slide.phone.replace(/\s+/g, '')}`}
+                  className="flex-1 sm:flex-none px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold text-xs rounded-xl inline-flex items-center justify-center gap-1.5 transition-colors"
                 >
-                  <PhoneCall className="w-3.5 h-3.5" /> Call
+                  <PhoneCall className="w-3.5 h-3.5 text-brand-blue" />
+                  <span>Call</span>
                 </a>
               )}
               {slide.actionUrl && (
@@ -223,10 +259,10 @@ export const MapRouteAdsCarousel: React.FC = () => {
                   href={slide.actionUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs rounded-xl border border-white/20 flex items-center justify-center gap-1.5 transition-all"
+                  className="flex-1 sm:flex-none px-4 py-2.5 bg-brand-blue hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs inline-flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <span>Visit</span>
-                  <ExternalLink className="w-3 h-3" />
+                  <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               )}
             </div>
@@ -234,65 +270,50 @@ export const MapRouteAdsCarousel: React.FC = () => {
             <button
               type="button"
               onClick={() => openInquiryForSlot(slide.title)}
-              className="w-full sm:w-auto px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-xl shadow-md shadow-amber-400/20 flex items-center justify-center gap-1.5 transition-all active:scale-95"
+              className="w-full sm:w-auto px-4 py-2.5 bg-slate-950 hover:bg-brand-blue text-white font-bold text-xs rounded-xl shadow-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Megaphone className="w-3.5 h-3.5" />
-              <span>Sponsor This Slot</span>
+              <span>Advertise Here</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
       </div>
 
-      {/* Pagination Dots */}
-      <div className="flex items-center justify-center gap-1.5 mt-2.5 pt-1.5">
-        {ROUTE_AD_SLIDES.map((_, idx) => (
-          <button
-            key={idx}
-            type="button"
-            onClick={() => setCurrentSlide(idx)}
-            title={`Slide ${idx + 1}`}
-            className={`h-1.5 rounded-full transition-all ${
-              idx === currentSlide ? 'w-5 bg-amber-400' : 'w-1.5 bg-white/25 hover:bg-white/50'
-            }`}
-          />
-        ))}
-      </div>
-
-      {/* Sponsor Slot Inquiry Modal */}
+      {/* Quick Sponsor Inquiry Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-[9999] bg-slate-950/75 backdrop-blur-sm flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4">
+          <div className="bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 relative">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 transition-all"
+              className="absolute top-4 right-4 p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="flex items-center gap-2 mb-3">
-              <span className="w-8 h-8 rounded-xl bg-blue-100 text-brand-blue flex items-center justify-center font-black">
-                📢
-              </span>
+            <div className="flex items-center gap-2.5 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 text-brand-blue flex items-center justify-center shrink-0">
+                <Megaphone className="w-5 h-5" />
+              </div>
               <div>
-                <h3 className="font-black text-base text-slate-900">Place Your Ad on This Route</h3>
-                <p className="text-[11px] text-slate-500">Reach thousands of active travelers & renters</p>
+                <h3 className="font-black text-base text-slate-950">Feature Your Business</h3>
+                <p className="text-[11px] text-slate-500">14-day free trial · ₱3,000/mo flat after trial</p>
               </div>
             </div>
 
             {inquirySent ? (
-              <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl text-center space-y-2 my-4">
+              <div className="bg-emerald-50 border border-emerald-200 p-5 rounded-2xl text-center space-y-2 my-2">
                 <CheckCircle className="w-8 h-8 text-emerald-600 mx-auto" />
-                <h4 className="font-black text-sm text-emerald-950">Inquiry Received!</h4>
-                <p className="text-xs text-emerald-800">
-                  Our marketing team will call or message your phone within 15 minutes to activate your ad slot!
+                <h4 className="font-black text-sm text-emerald-950">Application Received!</h4>
+                <p className="text-xs text-emerald-800 leading-relaxed">
+                  Our team will reach out shortly to activate your 14-day free partner spotlight.
                 </p>
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="mt-2 px-4 py-2 bg-emerald-600 text-white font-bold text-xs rounded-xl"
+                  className="mt-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl"
                 >
-                  Close
+                  Done
                 </button>
               </div>
             ) : (
@@ -304,77 +325,66 @@ export const MapRouteAdsCarousel: React.FC = () => {
                       businessName: inquiryBusinessName.trim(),
                       contactPerson: inquiryBusinessName.trim(),
                       phone: inquiryPhone.trim(),
-                      category: 'HOTEL',
-                      placementSlot: inquirySlot || 'Route Ad Banner',
-                      notes: `Route Ad Inquiry for slot: ${inquirySlot}`,
+                      category: slide.category || 'HOTEL',
+                      placementSlot: inquirySlot || 'Route Partner Spotlight',
+                      notes: `Partner Spotlight Inquiry for slot: ${inquirySlot}`,
                     });
                     setInquirySent(true);
                   } catch (err: any) {
                     alert(err?.message || 'Unable to submit inquiry. Please call 0961 722 5326.');
                   }
                 }}
-                className="space-y-3 text-xs"
+                className="space-y-3.5 text-xs"
               >
                 <div>
-                  <label className="font-extrabold text-slate-700 block mb-1">Target Ad Slot:</label>
+                  <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px] block mb-1">
+                    Target Placement
+                  </label>
                   <input
                     type="text"
                     readOnly
                     value={inquirySlot}
-                    className="w-full p-2.5 bg-slate-100 border border-slate-200 rounded-xl font-bold text-slate-600 outline-none"
+                    className="w-full p-2.5 bg-slate-100 border border-slate-200 rounded-xl font-bold text-slate-700 outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="font-extrabold text-slate-700 block mb-1">Your Business Name *</label>
+                  <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px] block mb-1">
+                    Business Name *
+                  </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Caramoan Breeze Beach Resort / Naga Grill"
+                    placeholder="e.g. Caramoan Breeze Resort / Naga Grill"
                     value={inquiryBusinessName}
                     onChange={(e) => setInquiryBusinessName(e.target.value)}
-                    className="w-full p-2.5 border-2 border-slate-200 focus:border-brand-blue rounded-xl font-bold outline-none"
+                    className="w-full p-2.5 bg-slate-50 border border-slate-300 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 rounded-xl font-semibold outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="font-extrabold text-slate-700 block mb-1">Mobile / Phone Number *</label>
+                  <label className="font-bold text-slate-700 uppercase tracking-wider text-[10px] block mb-1">
+                    Mobile Number *
+                  </label>
                   <input
                     type="tel"
                     required
-                    placeholder="e.g. 0917 123 4567"
+                    placeholder="0917 123 4567"
                     value={inquiryPhone}
                     onChange={(e) => setInquiryPhone(e.target.value)}
-                    className="w-full p-2.5 border-2 border-slate-200 focus:border-brand-blue rounded-xl font-bold outline-none"
+                    className="w-full p-2.5 bg-slate-50 border border-slate-300 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 rounded-xl font-semibold outline-none"
                   />
                 </div>
 
-                <div className="bg-blue-50 p-3 rounded-xl border border-blue-200 text-[11px] text-blue-900">
-                  <strong>Special Route Package:</strong> 14-day free trial on the map, then ₱1,500/month flat rate. Cancel anytime.
-                </div>
-
-                <div className="pt-2 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-700 hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-2.5 bg-brand-blue hover:bg-blue-700 text-white font-extrabold rounded-xl shadow-md flex items-center gap-1.5"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Submit Ad Placement</span>
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  className="w-full py-3 bg-slate-950 hover:bg-brand-blue text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Start 14-Day Free Trial</span>
+                </button>
               </form>
             )}
-
-            <div className="mt-4 pt-3 border-t border-slate-200 text-center text-[10px] text-slate-400">
-              Or direct hotline: <strong>0961 722 5326 / 0995 382 7972</strong> · custoworks1@gmail.com
-            </div>
           </div>
         </div>
       )}

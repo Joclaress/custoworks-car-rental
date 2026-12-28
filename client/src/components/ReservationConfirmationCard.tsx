@@ -445,67 +445,60 @@ export const ReservationConfirmationCard: React.FC<ReservationConfirmationCardPr
         </div>
       </div>
 
-      {/* 4. LOCAL SPONSORS & RENTER PERKS BANNER PLACEMENT */}
-      <div className="bg-gradient-to-r from-blue-900 via-slate-900 to-indigo-950 text-white rounded-2xl p-5 border border-blue-500/30 shadow-md">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <span className="w-7 h-7 rounded-lg bg-amber-400/20 text-amber-300 flex items-center justify-center font-bold text-xs">
-              🎁
-            </span>
+      {/* 4. LOCAL SPONSORS & RENTER PERKS PASS */}
+      <div className="bg-slate-950 text-white rounded-3xl p-5 sm:p-6 border border-slate-800 shadow-lg space-y-4">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4" />
+            </div>
             <div>
-              <h4 className="font-extrabold text-sm text-white">Direct Sponsor Renter Perks</h4>
-              <p className="text-[11px] text-slate-300">Show this reservation slip to unlock partner discounts in Naga & Bicol</p>
+              <h4 className="font-black text-sm text-white tracking-tight">Custoworks Renter Perks Pass</h4>
+              <p className="text-[11px] text-slate-400">Present this slip to enjoy verified partner privileges in Naga &amp; Bicol</p>
             </div>
           </div>
-          <span className="text-[10px] bg-amber-400 text-slate-950 font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-            Partner Perks
+          <span className="text-[10px] bg-white/10 text-amber-300 border border-amber-400/30 font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider shrink-0">
+            VIP Perks
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs mt-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <a
             href="https://www.facebook.com/profile.php?id=61586727264046"
             target="_blank"
             rel="noopener noreferrer"
-            className="bg-blue-500/15 hover:bg-blue-500/25 border border-cyan-400/40 rounded-xl p-3 flex items-center justify-between gap-2 transition-all group"
+            className="bg-white/[0.04] hover:bg-white/[0.08] border border-cyan-400/30 rounded-2xl p-3.5 flex items-start justify-between gap-2.5 transition-all group"
           >
-            <div>
-              <div className="font-bold text-cyan-300 text-[11px] flex items-center gap-1.5">
-                <span>🧼 Custoworks Carwash & Detailing</span>
-                <span className="text-[9px] bg-blue-600 text-white font-black px-1.5 py-0.2 rounded">Active Partner</span>
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-extrabold text-white text-xs">Custoworks Carwash &amp; Detailing</span>
+                <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-bold px-1.5 py-0.5 rounded-full">
+                  Verified
+                </span>
               </div>
-              <div className="text-[11px] text-slate-200 mt-1">
-                Carnation St. beside SM Naga. Return unit clean for 100% deposit refund!
-              </div>
+              <p className="text-[11px] text-slate-300 leading-snug">
+                Beside SM City Naga · Priority wash lane &amp; clean-return deposit guarantee.
+              </p>
             </div>
-            <ExternalLink className="w-3.5 h-3.5 text-cyan-300 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+            <ExternalLink className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-0.5 group-hover:translate-x-0.5 transition-transform" />
           </a>
 
           <a
             href="/#sponsors"
-            className="bg-white/5 hover:bg-white/10 border-2 border-dashed border-amber-400/40 rounded-xl p-3 flex items-center justify-between gap-2 transition-all group"
+            className="bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-amber-400/40 rounded-2xl p-3.5 flex items-start justify-between gap-2.5 transition-all group"
           >
-            <div>
-              <div className="font-bold text-amber-300 text-[11px] flex items-center gap-1.5">
-                <span>🏨 + Add Your Hotel / Shop Slot Here</span>
-                <span className="text-[9px] bg-amber-400 text-slate-950 font-black px-1.5 py-0.2 rounded">Open Slot</span>
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-extrabold text-amber-300 text-xs">Feature Your Hotel or Shop</span>
+                <span className="text-[9px] bg-amber-400/15 text-amber-300 border border-amber-400/30 font-bold px-1.5 py-0.5 rounded-full">
+                  14-Day Free
+                </span>
               </div>
-              <div className="text-[11px] text-slate-300 mt-1">
-                Feature your business to confirmed car renters! ₱3,000/mo or 14-day free trial.
-              </div>
+              <p className="text-[11px] text-slate-400 leading-snug">
+                Reach confirmed Bicol renters · ₱3,000/mo flat after trial.
+              </p>
             </div>
-            <ExternalLink className="w-3.5 h-3.5 text-amber-300 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-          </a>
-        </div>
-
-        <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px]">
-          <span className="text-slate-400">Local business owner?</span>
-          <a
-            href="/#sponsors"
-            className="text-amber-300 hover:text-amber-200 font-bold flex items-center gap-1 transition-colors"
-          >
-            <span>Inquire for Direct Sponsor Banner Placement</span>
-            <ExternalLink className="w-3 h-3" />
+            <ExternalLink className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5 group-hover:translate-x-0.5 transition-transform" />
           </a>
         </div>
       </div>
