@@ -229,14 +229,14 @@ export async function createDraft(userId: string, input: DraftInput) {
   try {
     return await prisma.$transaction(
       async (tx) => {
-        await lockAndAssertAvailable(tx, input);
-        const quote = await calculateQuote(input, tx);
+        const assigned = await lockAndAssertAvailable(tx, input);
+        const quote = await calculateQuote({ ...input, vehicleId: assigned.id }, tx);
         const c = input.customer ?? {};
         const booking = await tx.booking.create({
           data: {
             reference: makeReference('CW'),
             customerId: userId,
-            vehicleId: input.vehicleId,
+            vehicleId: assigned.id,
             destinationId: input.destinationId,
             rentalType: input.rentalType,
             pickupAt: input.pickupAt,

@@ -28,6 +28,7 @@ import {
   CalendarCheck2,
   Sparkles,
 } from 'lucide-react';
+import { computeReturnFromDuration, getSameDayFreeAfter, getVehicleModelKey } from '../lib/availability';
 
 interface CalendarEvent {
   start: string | Date;
@@ -57,6 +58,7 @@ interface DayDetails {
   eventTitle?: string;
   totalAvailable: number;
   totalFleet: number;
+  sameDayFreeAfter?: Date | null;
   breakdown: Array<{
     model?: string;
     shortName: string;
@@ -75,8 +77,10 @@ interface InteractiveCalendarProps {
   onSelectRange?: (pickup: Date, returnDate: Date) => void;
   readOnly?: boolean;
   vehicles?: any[];
+  fleetUnits?: any[];
   selectedVehicleId?: string;
   singleDayMode?: boolean;
+  durationHours?: number;
 }
 
 export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
@@ -86,8 +90,10 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
   onSelectRange,
   readOnly = false,
   vehicles = [],
+  fleetUnits = [],
   selectedVehicleId = '',
   singleDayMode = false,
+  durationHours = 24,
 }) => {
   const isValidDate = (d: any): d is Date => d instanceof Date && !isNaN(d.getTime());
   const validPickup = isValidDate(selectedPickup) ? selectedPickup : null;
@@ -240,14 +246,30 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
       const maintenanceCount = unitList.filter((u) => u.dayStatus === 'MAINTENANCE').length;
       const bookedCount = unitList.filter((u) => u.dayStatus !== 'AVAILABLE' && u.dayStatus !== 'MAINTENANCE').length;
 
+      // Check if any physical unit of this model becomes free later on this exact day (e.g. returns at 1:00 PM)
+      const targetModelKey = getVehicleModelKey(selectedVehicle.name, selectedVehicle.model);
+      const matchingActiveUnits = (fleetUnits.length > 0 ? fleetUnits : vehicles).filter(
+        (u) =>
+          (u.id === selectedVehicle.id || getVehicleModelKey(u.name, u.model) === targetModelKey) &&
+          (!u.status || u.status === 'AVAILABLE')
+      );
+      const sameDayFreeAfter =
+        availableCount === 0 ? getSameDayFreeAfter(date, matchingActiveUnits, events) : null;
+
       return {
         isSingle: true,
         modelName: targetModel,
-        state: availableCount > 0 ? 'AVAILABLE' : maintenanceCount > 0 ? 'MAINTENANCE' : 'RESERVED',
+        state:
+          availableCount > 0 || sameDayFreeAfter
+            ? 'AVAILABLE'
+            : maintenanceCount > 0
+            ? 'MAINTENANCE'
+            : 'RESERVED',
         vehicleName: selectedVehicle.name,
         plateNumber: selectedVehicle.plateNumber,
         totalAvailable: availableCount,
         totalFleet: fleetTotal,
+        sameDayFreeAfter,
         breakdown: [
           {
             shortName: targetModel,
@@ -354,13 +376,19 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
     });
 
     const breakdown = Array.from(modelMap.values());
+    const allActiveUnits = (fleetUnits.length > 0 ? fleetUnits : sourceVehicles).filter(
+      (u) => !u.status || u.status === 'AVAILABLE'
+    );
+    const sameDayFreeAfter =
+      totalAvailCount === 0 ? getSameDayFreeAfter(date, allActiveUnits, events) : null;
 
     return {
       isSingle: false,
       modelName: 'Fleet',
-      state: totalAvailCount > 0 ? 'AVAILABLE' : 'RESERVED',
+      state: totalAvailCount > 0 || sameDayFreeAfter ? 'AVAILABLE' : 'RESERVED',
       totalAvailable: totalAvailCount,
       totalFleet: totalFleetCount,
+      sameDayFreeAfter,
       breakdown,
       unitList,
     };
@@ -386,36 +414,54 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
 
     if (!readOnly && onSelectRange) {
       const details = getDayDetails(date);
-      if (details.totalAvailable === 0 && (details.state === 'RESERVED' || details.state === 'MAINTENANCE')) return;
+      const hasSameDaySlot = Boolean(details.sameDayFreeAfter);
+      if (details.totalAvailable === 0 && !hasSameDaySlot && (details.state === 'RESERVED' || details.state === 'MAINTENANCE')) return;
+
+      // Preserve exact pick-up hour & minute from existing selection (or use exact same-day free return time like 1:00 PM)
+      const safeDuration = Number.isFinite(durationHours) && durationHours > 0 ? durationHours : 24;
+      const buildStartForDay = (dayDate: Date, freeAfter?: Date | null) => {
+        if (freeAfter) return new Date(freeAfter);
+        const start = new Date(dayDate);
+        if (validPickup) {
+          start.setHours(validPickup.getHours(), validPickup.getMinutes(), 0, 0);
+        } else {
+          start.setHours(9, 0, 0, 0);
+        }
+        return start;
+      };
 
       if (singleDayMode) {
         setSelectionStart(date);
         setRangeStep('START');
-        const pDate = new Date(date);
-        pDate.setHours(9, 0, 0, 0);
-        const rDate = new Date(date);
-        rDate.setHours(21, 0, 0, 0);
+        const pDate = buildStartForDay(date, details.sameDayFreeAfter);
+        const rDate = computeReturnFromDuration(pDate, 12);
         onSelectRange(pDate, rDate);
         return;
       }
 
       if (rangeStep === 'START' || !selectionStart) {
-        // Step 1: Pick-up date clicked (starts a fresh selection)
-        setSelectionStart(date);
+        // Step 1: Pick-up date clicked — apply exact selected duration (12h -> +12h, 24h -> exact same time next day!)
+        const pDate = buildStartForDay(date, details.sameDayFreeAfter);
+        const rDate = computeReturnFromDuration(pDate, safeDuration);
+        setSelectionStart(pDate);
         setRangeStep('END');
-        onSelectRange(date, addDays(date, 1));
+        onSelectRange(pDate, rDate);
       } else {
-        // Step 2: Return date clicked (e.g. 3 days, 5 days, etc.)
-        if (isBefore(date, selectionStart)) {
-          setSelectionStart(date);
+        // Step 2: Return date clicked — keep exact same hour & minute as pick-up (e.g. 9:00 AM -> 9:00 AM!)
+        if (isBefore(startOfDay(date), startOfDay(selectionStart))) {
+          const pDate = buildStartForDay(date, details.sameDayFreeAfter);
+          const rDate = computeReturnFromDuration(pDate, safeDuration);
+          setSelectionStart(pDate);
           setRangeStep('END');
-          onSelectRange(date, addDays(date, 1));
+          onSelectRange(pDate, rDate);
         } else if (isSameDay(date, selectionStart)) {
-          onSelectRange(date, addDays(date, 1));
+          const rDate = computeReturnFromDuration(selectionStart, safeDuration);
+          onSelectRange(selectionStart, rDate);
           setRangeStep('START');
         } else {
-          // Complete range selection
-          onSelectRange(selectionStart, date);
+          const rDate = new Date(date);
+          rDate.setHours(selectionStart.getHours(), selectionStart.getMinutes(), 0, 0);
+          onSelectRange(selectionStart, rDate);
           setRangeStep('START');
         }
       }
@@ -459,7 +505,9 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
       if (isPast) {
         dayBg = 'bg-slate-100/70 text-slate-400 cursor-not-allowed select-none opacity-40 hover:bg-slate-100/70';
       } else if (details.totalAvailable === 0) {
-        if (details.state === 'MAINTENANCE') {
+        if (details.sameDayFreeAfter) {
+          dayBg = 'bg-amber-50/70 hover:bg-amber-100/60 text-amber-900 border-amber-200 cursor-pointer';
+        } else if (details.state === 'MAINTENANCE') {
           dayBg = 'bg-slate-100 text-slate-600';
         } else {
           dayBg = 'bg-rose-50/80 text-rose-800 border-rose-200';
@@ -516,10 +564,16 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
                     ? 'bg-white/20 text-white border-white/30'
                     : details.totalAvailable > 0
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : details.sameDayFreeAfter
+                    ? 'bg-amber-100 text-amber-900 border-amber-300'
                     : 'bg-rose-50 text-rose-800 border-rose-300'
                 }`}
               >
-                {details.totalAvailable} / {details.totalFleet} Avail
+                {details.totalAvailable > 0
+                  ? `${details.totalAvailable} / ${details.totalFleet} Avail`
+                  : details.sameDayFreeAfter
+                  ? `Free ${format(details.sameDayFreeAfter, 'h:mm a')}`
+                  : `0 / ${details.totalFleet} Full`}
               </span>
             ) : null}
 
@@ -560,6 +614,16 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
                   {details.isSingle
                     ? `${details.totalAvailable}/${details.totalFleet}`
                     : `${details.totalAvailable} avail`}
+                </span>
+              ) : details.sameDayFreeAfter ? (
+                <span
+                  className={`w-full text-center text-[8px] font-black py-0.5 px-0.5 rounded leading-none truncate ${
+                    isPickup || isReturn
+                      ? 'bg-white/30 text-white'
+                      : 'bg-amber-100 text-amber-900 border border-amber-300'
+                  }`}
+                >
+                  {format(details.sameDayFreeAfter, 'h a')}
                 </span>
               ) : (
                 <span className="w-full text-center text-[9px] font-bold py-0.5 px-0.5 rounded leading-none bg-rose-100 text-rose-700 border border-rose-200 truncate">
@@ -606,11 +670,13 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
 
                   <span
                     className={`text-[8px] block truncate text-center ${
-                      isPickup || isReturn ? 'text-blue-100 font-semibold' : 'text-slate-500'
+                      isPickup || isReturn ? 'text-blue-100 font-semibold' : details.sameDayFreeAfter ? 'text-amber-800 font-bold' : 'text-slate-500'
                     }`}
                   >
                     {details.totalAvailable > 0
                       ? `${details.totalAvailable} of ${details.totalFleet} Available`
+                      : details.sameDayFreeAfter
+                      ? `Free after ${format(details.sameDayFreeAfter, 'h:mm a')}`
                       : 'All slots booked'}
                   </span>
                 </div>
@@ -790,11 +856,15 @@ export const InteractiveCalendar: React.FC<InteractiveCalendarProps> = ({
               className={`text-[11px] font-black px-2.5 py-1 rounded-full shrink-0 ${
                 mobileDetails.totalAvailable > 0
                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                  : mobileDetails.sameDayFreeAfter
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
                   : 'bg-rose-500/20 text-rose-300 border border-rose-400/40'
               }`}
             >
               {mobileDetails.totalAvailable > 0
                 ? `${mobileDetails.totalAvailable} / ${mobileDetails.totalFleet} Avail`
+                : mobileDetails.sameDayFreeAfter
+                ? `Free ${format(mobileDetails.sameDayFreeAfter, 'h:mm a')}`
                 : 'All Booked'}
             </span>
           )}

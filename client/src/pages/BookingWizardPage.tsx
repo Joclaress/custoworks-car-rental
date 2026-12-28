@@ -6,6 +6,16 @@ import { Vehicle, Destination, PricingQuote, PaymentMethod, BookingRequirement }
 import { InteractiveCalendar } from '../components/InteractiveCalendar';
 import { formatPeso, formatDate } from '../lib/utils';
 import {
+  DURATION_PRESETS,
+  QUICK_PICKUP_HOURS,
+  checkModelAvailability,
+  computeExactDurationHours,
+  computeReturnFromDuration,
+  formatDurationBadge,
+  formatShortDateTime,
+  matchDurationPresetHours,
+} from '../lib/availability';
+import {
   Car,
   Calendar,
   MapPin,
@@ -139,6 +149,7 @@ export const BookingWizardPage: React.FC = () => {
 
   const [pickupAt, setPickupAt] = useState<string>(format(defaultPickup, "yyyy-MM-dd'T'HH:mm"));
   const [returnAt, setReturnAt] = useState<string>(format(defaultReturn, "yyyy-MM-dd'T'HH:mm"));
+  const [selectedDurationHours, setSelectedDurationHours] = useState<number | null>(24);
   const [calendarExpanded, setCalendarExpanded] = useState<boolean>(false);
 
   // Logistics
@@ -537,88 +548,26 @@ export const BookingWizardPage: React.FC = () => {
       .catch((err) => console.error(err));
   }, []);
 
-  const getVehKey = (name?: string, model?: string) => {
-    const combined = `${name || ''} ${model || ''}`.toLowerCase();
-    if (combined.includes('mirage')) return 'mirage';
-    if (combined.includes('vios')) return 'vios';
-    if (combined.includes('xpander')) return 'xpander';
-    if (combined.includes('innova')) return 'innova';
-    if (combined.includes('nv350') || combined.includes('urvan')) return 'urvan';
-    return combined.trim();
+  const checkVehicleAvailability = (v: Vehicle) => {
+    const pDate = pickupAt ? new Date(pickupAt) : null;
+    const rDate = returnAt ? new Date(returnAt) : null;
+    return checkModelAvailability(v, fleetUnits, calendarEvents, pDate, rDate);
   };
 
-  const checkVehicleAvailability = (v: Vehicle) => {
-    if (!v || !v.id) {
-      return { isAvailable: false, availableCount: 0, totalCount: 0, bookedCount: 0 };
+  const applyExactSchedule = (newPickup: Date, durationHours: number, selectVehicleId?: string) => {
+    const safeDuration = Number.isFinite(durationHours) && durationHours > 0 ? durationHours : 24;
+    const newReturn = computeReturnFromDuration(newPickup, safeDuration);
+    setPickupAt(format(newPickup, "yyyy-MM-dd'T'HH:mm"));
+    setReturnAt(format(newReturn, "yyyy-MM-dd'T'HH:mm"));
+    setSelectedDurationHours(matchDurationPresetHours(newPickup, newReturn) ?? safeDuration);
+    if (selectVehicleId) {
+      setSelectedVehicleId(selectVehicleId);
+      const targetVeh = vehicles.find((v) => v.id === selectVehicleId);
+      if (targetVeh && !targetVeh.allowSelfDrive && selectedRentalType === 'SELF_DRIVE') {
+        setSelectedRentalType('WITH_DRIVER');
+      }
     }
-
-    const targetKey = getVehKey(v.name, v.model);
-
-    // Real physical units for this model from /calendar/fleet (includes all cloned sibling units)
-    const matchingUnits =
-      fleetUnits.length > 0
-        ? fleetUnits.filter((u) => u.id === v.id || getVehKey(u.name, u.model) === targetKey)
-        : [];
-
-    const activeUnits = matchingUnits.filter((u) => u.status === 'AVAILABLE');
-    const totalCount = matchingUnits.length > 0 ? matchingUnits.length : Number((v as any).fleetCount) || 1;
-
-    if (!pickupAt || !returnAt) {
-      const avail =
-        matchingUnits.length > 0
-          ? activeUnits.length
-          : (v as any).availableFleetCount ?? (v.status === 'AVAILABLE' ? 1 : 0);
-      return { isAvailable: avail > 0, availableCount: avail, totalCount, bookedCount: Math.max(0, totalCount - avail) };
-    }
-
-    const pDate = new Date(pickupAt);
-    const rDate = new Date(returnAt);
-    if (isNaN(pDate.getTime()) || isNaN(rDate.getTime()) || !(rDate > pDate)) {
-      const avail = matchingUnits.length > 0 ? activeUnits.length : v.status === 'AVAILABLE' ? 1 : 0;
-      return { isAvailable: avail > 0, availableCount: avail, totalCount, bookedCount: Math.max(0, totalCount - avail) };
-    }
-
-    // Exact timestamp interval overlap (matches backend lockAndAssertAvailable: evStart < rDate && evEnd > pDate)
-    const overlapping = calendarEvents.filter((ev) => {
-      if (ev.state === 'RETURNED' || ev.state === 'COMPLETED' || ev.state === 'CANCELLED') return false;
-
-      const evStart = new Date(ev.start);
-      const evEnd = new Date(ev.end);
-      if (isNaN(evStart.getTime()) || isNaN(evEnd.getTime())) return false;
-      const overlaps = evStart < rDate && evEnd > pDate;
-      if (!overlaps) return false;
-
-      if (ev.resourceId === v.id) return true;
-      if (matchingUnits.some((u) => u.id === ev.resourceId)) return true;
-      const evKey = getVehKey(ev.extendedProps?.vehicleName || ev.title, ev.extendedProps?.model);
-      return evKey === targetKey;
-    });
-
-    // Check availability per physical unit so multiple back-to-back bookings on Unit #1 never block a free Unit #2
-    if (matchingUnits.length > 0) {
-      const busyUnitIds = new Set(overlapping.map((ev) => ev.resourceId).filter(Boolean));
-      const freeUnits = activeUnits.filter((u) => !busyUnitIds.has(u.id));
-      const availableCount = freeUnits.length;
-      return {
-        isAvailable: availableCount > 0,
-        availableCount,
-        totalCount: matchingUnits.length,
-        bookedCount: Math.max(0, matchingUnits.length - availableCount),
-      };
-    }
-
-    // Fallback before fleetUnits finishes loading
-    const isPermBlocked = v.status === 'MAINTENANCE' || v.status === 'UNAVAILABLE';
-    const busyUnitIds = new Set(overlapping.map((ev) => ev.resourceId || ev.id));
-    const bookedCount = busyUnitIds.size;
-    const availableCount = isPermBlocked ? 0 : Math.max(0, totalCount - bookedCount);
-
-    return {
-      isAvailable: availableCount > 0,
-      availableCount,
-      totalCount,
-      bookedCount,
-    };
+    setError(null);
   };
 
   useEffect(() => {
@@ -970,7 +919,10 @@ export const BookingWizardPage: React.FC = () => {
 
   const parsedPickup = new Date(pickupAt);
   const parsedReturn = new Date(returnAt);
-  const datesValid = !Number.isNaN(parsedPickup.getTime()) && !Number.isNaN(parsedReturn.getTime());
+  const datesValid = !Number.isNaN(parsedPickup.getTime()) && !Number.isNaN(parsedReturn.getTime()) && parsedReturn > parsedPickup;
+  const exactDurationHours = datesValid ? computeExactDurationHours(parsedPickup, parsedReturn) : 24;
+  const activePresetHours = datesValid ? matchDurationPresetHours(parsedPickup, parsedReturn) : selectedDurationHours;
+  const durationBadge = datesValid ? formatDurationBadge(parsedPickup, parsedReturn) : '1 Day (24h)';
   const daysDifference = datesValid ? Math.max(1, differenceInCalendarDays(parsedReturn, parsedPickup)) : 1;
 
   return (
@@ -1222,37 +1174,34 @@ export const BookingWizardPage: React.FC = () => {
                         <CalendarCheck2 className="w-4 h-4 text-brand-blue" />
                         <span>Quick Duration Buttons:</span>
                       </span>
+                      {datesValid && (
+                        <span className="text-[11px] font-extrabold text-brand-blue bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          <span>
+                            {durationBadge}: {format(parsedPickup, 'MMM d, h:mm a')} → {format(parsedReturn, 'MMM d, h:mm a')}
+                          </span>
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap gap-2">
-                      {[
-                        { days: 1, label: '1 Day (24h)' },
-                        { days: 2, label: '2 Days' },
-                        { days: 3, label: '3 Days' },
-                        { days: 4, label: '4 Days' },
-                        { days: 5, label: '5 Days' },
-                        { days: 7, label: '1 Week (7 Days)' },
-                        { days: 15, label: '15 Days' },
-                        { days: 30, label: '1 Month' },
-                      ].map((btn) => {
-                        const daysDiff = differenceInCalendarDays(new Date(returnAt), new Date(pickupAt));
-                        const isActive = daysDiff === btn.days;
+                      {DURATION_PRESETS.map((btn) => {
+                        const isActive = activePresetHours === btn.hours;
                         return (
                           <button
-                            key={btn.days}
+                            key={btn.hours}
                             type="button"
                             onClick={() => {
                               let start = pickupAt ? new Date(pickupAt) : addDays(new Date(), 1);
-                              const todayStart = new Date();
-                              todayStart.setHours(0, 0, 0, 0);
-                              if (start < todayStart) {
-                                start = new Date();
+                              if (Number.isNaN(start.getTime())) start = addDays(new Date(), 1);
+                              const now = new Date();
+                              if (start.getTime() < now.getTime() - 10 * 60_000) {
+                                // Snap to next clean 30-min slot today if previously in the past
+                                start = new Date(now);
+                                start.setMinutes(now.getMinutes() < 30 ? 30 : 0, 0, 0);
+                                if (now.getMinutes() >= 30) start.setHours(start.getHours() + 1);
                               }
-                              const newEnd = addDays(start, btn.days);
-                              const currentStartHours = start.getHours() || 9;
-                              newEnd.setHours(currentStartHours, 0, 0, 0);
-                              setPickupAt(format(start, "yyyy-MM-dd'T'HH:mm"));
-                              setReturnAt(format(newEnd, "yyyy-MM-dd'T'HH:mm"));
+                              applyExactSchedule(start, btn.hours);
                             }}
                             className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-all ${
                               isActive
@@ -1266,11 +1215,11 @@ export const BookingWizardPage: React.FC = () => {
                       })}
                     </div>
 
-                    {/* Exact Date & Time Pickers */}
+                    {/* Exact Date & Time Pickers (Auto-synced to selected duration!) */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                          Pick-up Date & Time
+                          Pick-up Date &amp; Time
                         </label>
                         <input
                           type="datetime-local"
@@ -1279,20 +1228,56 @@ export const BookingWizardPage: React.FC = () => {
                           onChange={(e) => {
                             const val = e.target.value;
                             if (!val) return;
-                            setPickupAt(val);
                             const p = new Date(val);
-                            const r = new Date(returnAt);
-                            if (r <= p) {
-                              const newR = addDays(p, 1);
-                              setReturnAt(format(newR, "yyyy-MM-dd'T'HH:mm"));
-                            }
+                            if (Number.isNaN(p.getTime())) return;
+                            // Always keep exact duration (e.g. 9:00 AM + 24h -> 9:00 AM next day; 9:00 AM + 12h -> 9:00 PM same day)
+                            const keepHours =
+                              selectedDurationHours ??
+                              (exactDurationHours > 0 ? exactDurationHours : 24);
+                            const newR = computeReturnFromDuration(p, keepHours);
+                            setPickupAt(format(p, "yyyy-MM-dd'T'HH:mm"));
+                            setReturnAt(format(newR, "yyyy-MM-dd'T'HH:mm"));
+                            setError(null);
                           }}
                           className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-blue"
                         />
+                        {/* 1-Tap Pick-up Time Shortcuts */}
+                        <div className="flex flex-wrap gap-1 mt-1.5">
+                          {QUICK_PICKUP_HOURS.map((t) => {
+                            const isTimeActive =
+                              datesValid &&
+                              parsedPickup.getHours() === t.hour &&
+                              parsedPickup.getMinutes() === 0;
+                            return (
+                              <button
+                                key={t.hour}
+                                type="button"
+                                onClick={() => {
+                                  const base = !Number.isNaN(parsedPickup.getTime()) ? new Date(parsedPickup) : new Date();
+                                  base.setHours(t.hour, 0, 0, 0);
+                                  const keepHours =
+                                    selectedDurationHours ??
+                                    (exactDurationHours > 0 ? exactDurationHours : 24);
+                                  applyExactSchedule(base, keepHours);
+                                }}
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border transition-colors ${
+                                  isTimeActive
+                                    ? 'bg-brand-blue text-white border-brand-blue'
+                                    : 'bg-white text-slate-600 border-slate-200 hover:border-brand-blue hover:text-brand-blue'
+                                }`}
+                              >
+                                {t.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                          Return Date & Time
+                        <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1 flex items-center justify-between">
+                          <span>Return Date &amp; Time</span>
+                          <span className="text-[10px] font-semibold text-emerald-700 normal-case">
+                            Auto-matched to {durationBadge}
+                          </span>
                         </label>
                         <input
                           type="datetime-local"
@@ -1303,15 +1288,19 @@ export const BookingWizardPage: React.FC = () => {
                             if (!val) return;
                             const r = new Date(val);
                             const p = new Date(pickupAt);
-                            if (r <= p) {
+                            if (Number.isNaN(r.getTime()) || r <= p) {
                               setError('Return schedule must be after the pick-up schedule.');
                               return;
                             }
                             setError(null);
                             setReturnAt(val);
+                            setSelectedDurationHours(matchDurationPresetHours(p, r));
                           }}
                           className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-blue"
                         />
+                        <p className="text-[10px] text-slate-500 mt-1.5">
+                          Tip: Changing Pick-up time automatically keeps your exact 12h / 24h / multi-day return time.
+                        </p>
                       </div>
                     </div>
 
@@ -1332,26 +1321,16 @@ export const BookingWizardPage: React.FC = () => {
                           <InteractiveCalendar
                             events={calendarEvents}
                             vehicles={vehicles}
+                            fleetUnits={fleetUnits}
                             selectedVehicleId={selectedVehicleId}
                             selectedPickup={pickupAt ? new Date(pickupAt) : undefined}
                             selectedReturn={returnAt ? new Date(returnAt) : undefined}
+                            durationHours={selectedDurationHours ?? (exactDurationHours > 0 ? exactDurationHours : 24)}
                             onSelectRange={(start, end) => {
-                              const pTime = pickupAt ? new Date(pickupAt) : new Date();
-                              const rTime = returnAt ? new Date(returnAt) : new Date();
-                              const pHours = pTime.getHours() || 9;
-                              const rHours = rTime.getHours() || pHours;
-
-                              const newP = new Date(start);
-                              newP.setHours(pHours, 0, 0, 0);
-
-                              let newR = new Date(end);
-                              if (isSameDay(start, end)) {
-                                newR = addDays(newR, 1);
-                              }
-                              newR.setHours(rHours, 0, 0, 0);
-
-                              setPickupAt(format(newP, "yyyy-MM-dd'T'HH:mm"));
-                              setReturnAt(format(newR, "yyyy-MM-dd'T'HH:mm"));
+                              setPickupAt(format(start, "yyyy-MM-dd'T'HH:mm"));
+                              setReturnAt(format(end, "yyyy-MM-dd'T'HH:mm"));
+                              setSelectedDurationHours(matchDurationPresetHours(start, end));
+                              setError(null);
                             }}
                           />
                         </div>
@@ -1368,7 +1347,12 @@ export const BookingWizardPage: React.FC = () => {
                       <span>Select Your Vehicle:</span>
                     </h3>
                     <span className="text-xs text-slate-500 font-medium">
-                      Availability for: <strong className="text-brand-navy">{datesValid ? `${format(parsedPickup, 'MMM dd')} - ${format(parsedReturn, 'MMM dd, yyyy')}` : 'Selected dates'}</strong>
+                      Availability for:{' '}
+                      <strong className="text-brand-navy">
+                        {datesValid
+                          ? `${format(parsedPickup, 'MMM d, h:mm a')} → ${format(parsedReturn, 'MMM d, h:mm a')} (${durationBadge})`
+                          : 'Selected dates'}
+                      </strong>
                     </span>
                   </div>
 
@@ -1378,6 +1362,7 @@ export const BookingWizardPage: React.FC = () => {
                       const isSelected = selectedVehicleId === v.id;
                       const availInfo = checkVehicleAvailability(v);
                       const isAvail = availInfo.isAvailable;
+                      const activeDurHours = selectedDurationHours ?? (exactDurationHours > 0 ? exactDurationHours : 24);
 
                       return (
                         <div
@@ -1393,10 +1378,10 @@ export const BookingWizardPage: React.FC = () => {
                                 }
                               : undefined
                           }
-                          style={{ cursor: isAvail ? 'pointer' : 'not-allowed' }}
+                          style={{ cursor: isAvail ? 'pointer' : 'default' }}
                           className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all flex flex-col sm:flex-row gap-3 sm:gap-4 select-none ${
                             !isAvail
-                              ? 'opacity-40 bg-slate-100/90 border-slate-200 grayscale-[50%]'
+                              ? 'bg-slate-50/90 border-slate-200/90'
                               : isSelected
                               ? 'border-brand-blue bg-blue-50/40 shadow-sm ring-2 ring-blue-500/20'
                               : 'border-slate-200 hover:border-slate-300 bg-white hover:shadow-xs'
@@ -1405,12 +1390,14 @@ export const BookingWizardPage: React.FC = () => {
                           <img
                             src={img}
                             alt={v.name}
-                            className="w-full sm:w-28 h-36 sm:h-24 object-cover rounded-xl bg-slate-100 shrink-0"
+                            className={`w-full sm:w-28 h-36 sm:h-24 object-cover rounded-xl bg-slate-100 shrink-0 ${
+                              !isAvail ? 'opacity-70 grayscale-[35%]' : ''
+                            }`}
                           />
-                          <div className="flex-1 flex flex-col justify-between">
+                          <div className="flex-1 flex flex-col justify-between min-w-0">
                             <div>
-                              <div className="flex justify-between items-start">
-                                <h4 className={`font-bold text-sm ${isAvail ? 'text-slate-900' : 'text-slate-500'}`}>
+                              <div className="flex justify-between items-start gap-2">
+                                <h4 className={`font-bold text-sm ${isAvail ? 'text-slate-900' : 'text-slate-700'}`}>
                                   {v.name}
                                 </h4>
                                 {isSelected && isAvail && (
@@ -1418,7 +1405,7 @@ export const BookingWizardPage: React.FC = () => {
                                 )}
                               </div>
 
-                              <div className="mt-1">
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                 {isAvail ? (
                                   <span className="inline-flex items-center gap-1 text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-full">
                                     <CheckCircle className="w-3 h-3 text-emerald-600" />
@@ -1431,10 +1418,51 @@ export const BookingWizardPage: React.FC = () => {
                                 ) : (
                                   <span className="inline-flex items-center gap-1 text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300 px-2 py-0.5 rounded-full">
                                     <XCircle className="w-3 h-3 text-rose-600" />
-                                    <span>Fully Booked · Cannot Select</span>
+                                    <span>Booked for Selected Time</span>
                                   </span>
                                 )}
                               </div>
+
+                              {/* Exact Next Free Date & Time + 1-Click Auto-Fill Button */}
+                              {!isAvail && (availInfo.nextFreeAt || availInfo.nextFree12hAt) && (
+                                <div className="mt-2 bg-amber-50/90 border border-amber-200 rounded-xl p-2 space-y-1.5">
+                                  {availInfo.nextFreeAt && (
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                      <span className="text-[11px] font-bold text-amber-950 flex items-center gap-1">
+                                        <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                                        <span>Free: {formatShortDateTime(availInfo.nextFreeAt)}</span>
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          applyExactSchedule(availInfo.nextFreeAt!, activeDurHours, v.id);
+                                        }}
+                                        className="text-[10px] font-extrabold bg-brand-blue hover:bg-blue-700 text-white px-2.5 py-1 rounded-lg shadow-2xs transition-colors cursor-pointer"
+                                      >
+                                        Use Free Time →
+                                      </button>
+                                    </div>
+                                  )}
+                                  {availInfo.nextFree12hAt && (
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-amber-200/70">
+                                      <span className="text-[10px] font-bold text-blue-900">
+                                        ⚡ 12h Slot: {formatShortDateTime(availInfo.nextFree12hAt)}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          applyExactSchedule(availInfo.nextFree12hAt!, 12, v.id);
+                                        }}
+                                        className="text-[10px] font-bold bg-white hover:bg-blue-50 text-brand-blue border border-blue-300 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
+                                      >
+                                        Book 12h →
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
 
                               <p className="text-[11px] text-slate-500 mt-1">
                                 {v.transmission} · {v.seats} Seats · {v.category.replace('_', '/')}
@@ -1445,7 +1473,7 @@ export const BookingWizardPage: React.FC = () => {
                               <span className="text-xs font-extrabold text-brand-navy">
                                 From {formatPeso(v.startingRates?.SELF_DRIVE || v.startingRates?.WITH_DRIVER || 0)} /24h
                               </span>
-                              {isSelected && quote && (
+                              {isSelected && isAvail && quote && (
                                 <span className="text-xs font-black text-brand-blue bg-blue-50 px-2 py-0.5 rounded-md">
                                   Total: {formatPeso(quote.totalAmount)}
                                 </span>
@@ -1470,7 +1498,7 @@ export const BookingWizardPage: React.FC = () => {
                       </span>
                       {selectedVehicle && (
                         <span className="text-xs text-blue-300 bg-blue-900/60 border border-blue-700/60 px-2 py-0.5 rounded-md font-bold">
-                          {selectedRentalType === 'SELF_DRIVE' ? 'Self-Drive' : 'With Driver'} · {daysDifference} Day{daysDifference > 1 ? 's' : ''}
+                          {selectedRentalType === 'SELF_DRIVE' ? 'Self-Drive' : 'With Driver'} · {durationBadge}
                         </span>
                       )}
                     </div>
@@ -1950,7 +1978,7 @@ export const BookingWizardPage: React.FC = () => {
                       <span className="text-slate-400 uppercase font-bold text-[10px]">Destination & Dates</span>
                       <p className="font-bold text-slate-800">{selectedDestination?.name}</p>
                       <p className="text-slate-600 text-[11px] mt-0.5">
-                        {formatDate(pickupAt)} ➔ {formatDate(returnAt)} ({daysDifference} Days)
+                        {formatDate(pickupAt)} ➔ {formatDate(returnAt)} ({durationBadge})
                       </p>
                     </div>
 
