@@ -20,6 +20,7 @@ const draftBookingBase = {
       customerEmail: z.string().trim().email().optional(),
       customerPhone: phoneSchema.optional(),
       customerFacebook: z.string().trim().max(150).optional().nullable(),
+      exactRoute: z.string().trim().max(300).optional().nullable(),
       customerAddress: z.string().trim().max(300).optional().nullable(),
       emergencyContactName: z.string().trim().max(120).optional().nullable(),
       emergencyContactPhone: z.string().trim().max(30).optional().nullable(),

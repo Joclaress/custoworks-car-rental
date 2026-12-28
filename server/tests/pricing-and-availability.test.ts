@@ -209,7 +209,7 @@ describe('services/pricing.service', () => {
     assert.equal(q.totalAmount, 4100);
   });
 
-  it('rejects returnAt <= pickupAt, disallowed rental type, and missing deliveryZoneId on DELIVERY', async () => {
+  it('rejects returnAt <= pickupAt and disallowed rental type, and allows free DELIVERY without deliveryZoneId', async () => {
     const db = makeMockDb({ vehicle: { id: 'veh-van', name: 'NV350 Urvan', allowSelfDrive: false, allowWithDriver: true } });
 
     await assert.rejects(
@@ -243,21 +243,19 @@ describe('services/pricing.service', () => {
     );
 
     const dbNormal = makeMockDb();
-    await assert.rejects(
-      () =>
-        calculateQuote(
-          {
-            vehicleId: 'veh-1',
-            destinationId: 'dest-1',
-            rentalType: 'SELF_DRIVE',
-            pickupAt: new Date('2026-12-10T09:00:00Z'),
-            returnAt: new Date('2026-12-11T09:00:00Z'),
-            pickupMethod: 'DELIVERY',
-          },
-          dbNormal,
-        ),
-      (err: any) => err instanceof AppError && err.statusCode === 400 && err.message.includes('delivery area'),
+    const freeDeliveryQuote = await calculateQuote(
+      {
+        vehicleId: 'veh-1',
+        destinationId: 'dest-1',
+        rentalType: 'SELF_DRIVE',
+        pickupAt: new Date('2026-12-10T09:00:00Z'),
+        returnAt: new Date('2026-12-11T09:00:00Z'),
+        pickupMethod: 'DELIVERY',
+      },
+      dbNormal,
     );
+    assert.equal(freeDeliveryQuote.deliveryFee, 0);
+    assert.equal(freeDeliveryQuote.totalAmount, 2000);
   });
 });
 

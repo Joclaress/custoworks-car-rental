@@ -424,6 +424,14 @@ export const BookingActionModal: React.FC<BookingActionModalProps> = ({
                     <Calendar className="w-3.5 h-3.5 text-slate-400" />
                     {formatDate(booking.pickupAt, true)} → {formatDate(booking.returnAt, true)}
                   </p>
+                  {((booking.pricingBreakdown as any)?.exactRoute || booking.destination?.name) && (
+                    <p className="text-teal-300 font-semibold text-[11px]">
+                      📍 Route: {(booking.pricingBreakdown as any)?.exactRoute || booking.destination?.name}
+                      {(booking.pricingBreakdown as any)?.exactRoute && booking.destination?.name
+                        ? ` (${booking.destination.name})`
+                        : ''}
+                    </p>
+                  )}
                   <p className="text-emerald-400 font-extrabold">
                     Total: {formatPeso(booking.totalAmount)} · Balance Due: {formatPeso(financials?.balanceDue ?? booking.totalAmount)}
                   </p>

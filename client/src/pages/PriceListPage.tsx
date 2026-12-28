@@ -941,22 +941,11 @@ export const PriceListPage: React.FC = () => {
               {/* Delivery / Pickup Location */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                  5. Delivery & Pick-up Option
+                  5. Pick-up &amp; Handover
                 </label>
-                <select
-                  value={calcDeliveryFeeId}
-                  onChange={(e) => setCalcDeliveryFeeId(e.target.value)}
-                  className="w-full text-xs font-medium border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/20 focus:border-brand-blue transition-all"
-                >
-                  <option value="OFFICE">Office Pickup (CBD II Triangulo, Naga City - Beside SM) - FREE</option>
-                  {data?.additionalFees
-                    .filter((f) => f.type === 'DELIVERY')
-                    .map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.name} (+{formatPeso(Number(f.amount))})
-                      </option>
-                    ))}
-                </select>
+                <div className="w-full text-xs font-bold text-emerald-800 border border-emerald-200 rounded-xl px-3.5 py-2.5 bg-emerald-50/70">
+                  Office Pickup (CBD II Triangulo, Beside SM) or Doorstep Meetup — FREE (No Delivery Fee)
+                </div>
               </div>
             </div>
 
@@ -1552,23 +1541,19 @@ export const PriceListPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Delivery Fee List */}
+          {/* Pickup & Handover Policy */}
           <div className="mt-8 pt-6 border-t border-slate-100">
             <h4 className="font-bold text-xs text-slate-900 uppercase tracking-wider mb-3">
-              Delivery & Pickup Zone Surcharges
+              Pick-up &amp; Handover Options
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex justify-between items-center">
-                <span className="text-slate-700">Office Pickup (CBD II Triangulo)</span>
-                <span className="font-bold text-emerald-600">FREE</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex justify-between items-center">
+                <span className="text-slate-700 font-semibold">Office Pickup (CBD II Triangulo, Beside SM)</span>
+                <span className="font-extrabold text-emerald-600">FREE</span>
               </div>
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex justify-between items-center">
-                <span className="text-slate-700">Naga City Proper Doorstep Delivery</span>
-                <span className="font-bold text-slate-900">₱300.00</span>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex justify-between items-center">
-                <span className="text-slate-700">Pili Area & Naga Airport</span>
-                <span className="font-bold text-slate-900">₱400.00</span>
+              <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex justify-between items-center">
+                <span className="text-slate-700 font-semibold">Doorstep Delivery / Meetup Handover</span>
+                <span className="font-extrabold text-emerald-600">NO DELIVERY FEE</span>
               </div>
             </div>
           </div>

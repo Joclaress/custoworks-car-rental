@@ -466,6 +466,7 @@ export async function notifyAdminBookingAlert(
     const sched = `${formatManila(b.pickupAt)} → ${formatManila(b.returnAt)}`;
     const balanceDue = Math.max(0, Number(b.totalAmount) - Number(b.reservationFee));
     const customerFacebook = String((b.pricingBreakdown as Record<string, any> | null)?.customerFacebook || '').trim();
+    const exactRoute = String((b.pricingBreakdown as Record<string, any> | null)?.exactRoute || '').trim();
 
     const subject = paymentInfo
       ? `💳 [Payment Uploaded] #${b.reference} - ${b.customerName} (${b.vehicle?.name || 'Vehicle'})`
@@ -571,6 +572,11 @@ export async function notifyAdminBookingAlert(
                     <td style="color: #64748b; font-weight: 600;">Trip Schedule:</td>
                     <td style="font-weight: 700;">${sched}</td>
                   </tr>
+                  ${exactRoute ? `
+                  <tr>
+                    <td style="color: #64748b; font-weight: 600;">Exact Route / Places:</td>
+                    <td style="font-weight: 800; color: #0f766e;">${exactRoute}</td>
+                  </tr>` : ''}
                   ${b.deliveryAddress ? `
                   <tr>
                     <td style="color: #64748b; font-weight: 600;">Route / Location:</td>
@@ -630,7 +636,7 @@ export async function notifyAdminBookingAlert(
       ? `\nPayment Method: ${paymentInfo.methodName || 'GCash/Bank'}\nPayment Ref #: ${paymentInfo.referenceNumber || 'N/A'}\nAmount Submitted: ₱${Number(paymentInfo.amount ?? b.reservationFee).toLocaleString()}\n`
       : '';
 
-    const text = `🚨 ${alertTitle.toUpperCase()}: #${b.reference}\n${paymentText}\nCustomer: ${b.customerName} (${b.customerPhone}, ${b.customerEmail})${customerFacebook ? `\nFacebook / Messenger: ${customerFacebook}` : ''}\nVehicle: ${b.vehicle?.name}\nRental Type: ${b.rentalType}\nSchedule: ${sched}\nRoute: ${b.deliveryAddress || b.destination?.name}\nTotal: ₱${Number(b.totalAmount).toLocaleString()} (Reservation: ₱${Number(b.reservationFee).toLocaleString()} | Balance: ₱${balanceDue.toLocaleString()})\n\nOpen Admin Panel: ${env.CLIENT_URL}/admin`;
+    const text = `🚨 ${alertTitle.toUpperCase()}: #${b.reference}\n${paymentText}\nCustomer: ${b.customerName} (${b.customerPhone}, ${b.customerEmail})${customerFacebook ? `\nFacebook / Messenger: ${customerFacebook}` : ''}\nVehicle: ${b.vehicle?.name}\nRental Type: ${b.rentalType}\nSchedule: ${sched}\nDestination Tier: ${b.destination?.name || 'Naga City'}${exactRoute ? `\nExact Route / Places: ${exactRoute}` : ''}${b.deliveryAddress ? `\nMeetup / Delivery Address: ${b.deliveryAddress}` : ''}\nTotal: ₱${Number(b.totalAmount).toLocaleString()} (Reservation: ₱${Number(b.reservationFee).toLocaleString()} | Balance: ₱${balanceDue.toLocaleString()})\n\nOpen Admin Panel: ${env.CLIENT_URL}/admin`;
 
     await sendEmail(adminEmails, subject, html, text, undefined, undefined, b.customerEmail || undefined);
     console.log(`📧 [Admin Alert] Dispatched booking email to ${adminEmails.join(',')} for ref=${b.reference}`);

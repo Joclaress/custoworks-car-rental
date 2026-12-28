@@ -433,6 +433,7 @@ export const TrackBookingPage: React.FC = () => {
                     customerName={booking.customerName}
                     customerPhone={booking.customerPhone}
                     customerFacebook={booking.pricingBreakdown?.customerFacebook}
+                    exactRoute={booking.pricingBreakdown?.exactRoute}
                   />
                 </div>
               )}

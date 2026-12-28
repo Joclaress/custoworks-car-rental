@@ -362,8 +362,8 @@ export const AdminBookingPipeline: React.FC<AdminBookingPipelineProps> = ({
                             {formatDate(b.pickupAt, false)} → {formatDate(b.returnAt, false)}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-400 truncate">
-                          Route: {b.deliveryAddress || b.destination?.name || 'Naga City'}
+                        <p className="text-[11px] text-teal-300 font-semibold truncate">
+                          📍 Route: {(b.pricingBreakdown as any)?.exactRoute || b.deliveryAddress || b.destination?.name || 'Naga City'}
                         </p>
                       </div>
 

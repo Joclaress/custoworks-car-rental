@@ -164,6 +164,7 @@ export const BookingWizardPage: React.FC = () => {
   const [customerEmail, setCustomerEmail] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [customerFacebook, setCustomerFacebook] = useState<string>('');
+  const [exactRoute, setExactRoute] = useState<string>('');
   const [customerAddress, setCustomerAddress] = useState<string>('');
   const [emergencyName, setEmergencyName] = useState<string>('');
   const [emergencyPhone, setEmergencyPhone] = useState<string>('');
@@ -178,6 +179,7 @@ export const BookingWizardPage: React.FC = () => {
     email?: string;
     phone?: string;
     facebook?: string;
+    route?: string;
     address?: string;
     emergencyPhone?: string;
   }>({});
@@ -186,6 +188,7 @@ export const BookingWizardPage: React.FC = () => {
     email?: boolean;
     phone?: boolean;
     facebook?: boolean;
+    route?: boolean;
     address?: boolean;
     emergencyPhone?: boolean;
   }>({});
@@ -195,6 +198,7 @@ export const BookingWizardPage: React.FC = () => {
     email?: string;
     phone?: string;
     facebook?: string;
+    route?: string;
     address?: string;
     emergencyPhone?: string;
   }) => {
@@ -202,6 +206,7 @@ export const BookingWizardPage: React.FC = () => {
     const emailVal = (fieldValues?.email !== undefined ? fieldValues.email : customerEmail).trim();
     const phoneVal = (fieldValues?.phone !== undefined ? fieldValues.phone : customerPhone).replace(/[\s\-]/g, '');
     const facebookVal = (fieldValues?.facebook !== undefined ? fieldValues.facebook : customerFacebook).trim();
+    const routeVal = (fieldValues?.route !== undefined ? fieldValues.route : exactRoute).trim();
     const emerPhoneVal = (fieldValues?.emergencyPhone !== undefined ? fieldValues.emergencyPhone : emergencyPhone).replace(/[\s\-]/g, '');
 
     const errors: {
@@ -209,6 +214,7 @@ export const BookingWizardPage: React.FC = () => {
       email?: string;
       phone?: string;
       facebook?: string;
+      route?: string;
       address?: string;
       emergencyPhone?: string;
     } = {};
@@ -235,6 +241,12 @@ export const BookingWizardPage: React.FC = () => {
       errors.facebook = 'Please enter your Facebook / Messenger name so our team can easily verify your booking on Facebook.';
     } else if (facebookVal.length < 2) {
       errors.facebook = 'Please enter your complete Facebook or Messenger profile name.';
+    }
+
+    if (!routeVal) {
+      errors.route = 'Please enter your exact destination / route (e.g. Naga City to Legazpi Cagsawa Ruins, or SM Naga to Iriga).';
+    } else if (routeVal.length < 3) {
+      errors.route = 'Please enter the exact places or route you plan to visit.';
     }
 
     if (emerPhoneVal && !/^09\d{9}$/.test(emerPhoneVal)) {
@@ -405,6 +417,7 @@ export const BookingWizardPage: React.FC = () => {
             if (b.customerEmail) setCustomerEmail(b.customerEmail);
             if (b.customerPhone) setCustomerPhone(b.customerPhone);
             if (b.pricingBreakdown?.customerFacebook) setCustomerFacebook(String(b.pricingBreakdown.customerFacebook));
+            if (b.pricingBreakdown?.exactRoute) setExactRoute(String(b.pricingBreakdown.exactRoute));
             if (b.customerAddress) setCustomerAddress(b.customerAddress);
             if (b.deliveryAddress) setDeliveryAddress(b.deliveryAddress);
             if (b.pickupMethod === 'OFFICE' || b.pickupMethod === 'DELIVERY') setPickupMethod(b.pickupMethod);
@@ -452,6 +465,7 @@ export const BookingWizardPage: React.FC = () => {
     setPickupMethod('DELIVERY');
     const transferRouteLabel = `Pick-up: ${data.pickup.name} ➔ Drop-off: ${data.drop.name} (${data.distanceKm} km)`;
     setDeliveryAddress(transferRouteLabel);
+    setExactRoute(`${data.pickup.name} ➔ ${data.drop.name}`);
     setPurpose(`Pickup & Drop Shuttle: ${data.pickup.name} to ${data.drop.name}`);
 
     const pName = data.pickup.name.toLowerCase();
@@ -599,10 +613,6 @@ export const BookingWizardPage: React.FC = () => {
         returnAt: rDate.toISOString(),
         pickupMethod: isTransfer ? 'OFFICE' : pickupMethod,
       });
-      if (!isTransfer && pickupMethod === 'DELIVERY' && deliveryZoneId) {
-        q.set('deliveryZoneId', deliveryZoneId);
-      }
-      surchargeIds.forEach((id) => q.append('surchargeIds', id));
       if (promoCode) q.set('promoCode', promoCode);
 
       const res = await api.get<{ quote: PricingQuote }>(`/pricing/quote?${q.toString()}`);
@@ -684,6 +694,7 @@ export const BookingWizardPage: React.FC = () => {
       email: true,
       phone: true,
       facebook: true,
+      route: true,
       address: true,
       emergencyPhone: true,
     });
@@ -723,15 +734,16 @@ export const BookingWizardPage: React.FC = () => {
       pickupAt: new Date(pickupAt).toISOString(),
       returnAt: new Date(returnAt).toISOString(),
       pickupMethod: effectivePickupMethod,
-      deliveryZoneId: (!isTransfer && effectivePickupMethod === 'DELIVERY') ? (deliveryZoneId || null) : null,
+      deliveryZoneId: null,
       deliveryAddress: finalDeliveryAddress,
-      surchargeIds,
+      surchargeIds: [],
       promoCode: promoCode || null,
       customer: {
         customerName: customerName.trim(),
         customerEmail: customerEmail.trim(),
         customerPhone: customerPhone.trim(),
         customerFacebook: customerFacebook.trim() || null,
+        exactRoute: exactRoute.trim() || null,
         customerAddress: customerAddress.trim() || 'Naga City / Bicol Region',
         emergencyContactName: emergencyName.trim() || null,
         emergencyContactPhone: emergencyPhone.trim() || null,
@@ -1594,7 +1606,7 @@ export const BookingWizardPage: React.FC = () => {
                   <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
                   <div>
                     <span className="block font-black text-sm text-red-900">Please correct the highlighted fields below</span>
-                    <span className="font-medium text-red-700">Valid name, 11-digit Philippine mobile number, email, and Facebook / Messenger name are required.</span>
+                    <span className="font-medium text-red-700">Valid name, 11-digit Philippine mobile number, email, Facebook name, and exact route / destination are required.</span>
                   </div>
                 </div>
               )}
@@ -1752,12 +1764,56 @@ export const BookingWizardPage: React.FC = () => {
                     </p>
                   )}
                 </div>
+
+                {/* Exact Destination / Route Field */}
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1 flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-brand-blue" />
+                      <span>Exact Location / Route (Where will you go?) *</span>
+                    </span>
+                    {renterErrors.route && (
+                      <span className="text-red-500 text-[11px] font-semibold lowercase tracking-normal">required</span>
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    value={exactRoute}
+                    onChange={(e) => {
+                      setExactRoute(e.target.value);
+                      if (renterTouched.route) {
+                        const errs = validateRenterInfo({ route: e.target.value });
+                        setRenterErrors((prev) => ({ ...prev, route: errs.route }));
+                      }
+                    }}
+                    onBlur={() => {
+                      setRenterTouched((prev) => ({ ...prev, route: true }));
+                      const errs = validateRenterInfo({ route: exactRoute });
+                      setRenterErrors((prev) => ({ ...prev, route: errs.route }));
+                    }}
+                    placeholder="e.g. Naga City → Legazpi Cagsawa Ruins → Daraga, or SM Naga → Iriga City"
+                    className={`w-full rounded-xl p-2.5 font-medium transition-all focus:outline-none ${
+                      renterErrors.route
+                        ? 'bg-red-50/50 border-2 border-red-500 focus:ring-2 focus:ring-red-400'
+                        : 'bg-slate-50 border border-slate-300 focus:ring-2 focus:ring-brand-blue'
+                    }`}
+                  />
+                  {renterErrors.route ? (
+                    <p className="text-red-600 text-xs mt-1.5 flex items-center gap-1 font-bold">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {renterErrors.route}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      List the exact town(s), landmarks, hotels, or full route you plan to drive to.
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* Handover & Delivery Options */}
               <div className="space-y-3 pt-3 border-t border-slate-100">
                 <label className="block font-bold text-slate-700 uppercase tracking-wider text-xs">
-                  Pick-up & Handover Preference
+                  Pick-up &amp; Handover Preference (No Delivery Fee)
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div
@@ -1786,47 +1842,27 @@ export const BookingWizardPage: React.FC = () => {
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs text-slate-900">🚚 Doorstep Delivery / Airport Meetup</span>
+                      <span className="font-bold text-xs text-slate-900">🚚 Doorstep Delivery / Meetup (Free)</span>
                       {pickupMethod === 'DELIVERY' && <CheckCircle className="w-4 h-4 text-brand-blue" />}
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1">
-                      Vehicle delivered directly to your hotel, residence, or airport arrival terminal.
+                      Vehicle handover at your hotel, residence, or meetup point — zero delivery fee!
                     </p>
                   </div>
                 </div>
 
                 {pickupMethod === 'DELIVERY' && (
                   <div className="pt-2 space-y-3">
-                    {!isTransfer && additionalFees.filter((f) => f.type === 'DELIVERY').length > 0 && (
-                      <div>
-                        <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1">
-                          Delivery Area / Zone *
-                        </label>
-                        <select
-                          value={deliveryZoneId}
-                          onChange={(e) => setDeliveryZoneId(e.target.value)}
-                          className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-brand-blue focus:outline-none"
-                        >
-                          {additionalFees
-                            .filter((f) => f.type === 'DELIVERY')
-                            .map((z) => (
-                              <option key={z.id} value={z.id}>
-                                {z.name} (+{formatPeso(z.amount)})
-                              </option>
-                            ))}
-                        </select>
-                      </div>
-                    )}
                     <div>
                       <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1">
-                        Delivery Address / Meetup Point *
+                        Exact Delivery / Meetup Address *
                       </label>
                       <input
                         type="text"
                         required
                         value={deliveryAddress}
                         onChange={(e) => setDeliveryAddress(e.target.value)}
-                        placeholder="e.g. Villa Caceres Hotel, Naga City or BIA Airport Arrival Terminal"
+                        placeholder="e.g. Villa Caceres Hotel, Naga City or SM City Naga Main Entrance"
                         className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs font-medium focus:ring-2 focus:ring-brand-blue focus:outline-none"
                       />
                     </div>
@@ -2020,8 +2056,13 @@ export const BookingWizardPage: React.FC = () => {
                     </div>
 
                     <div className="pt-2 border-t border-slate-100">
-                      <span className="text-slate-400 uppercase font-bold text-[10px]">Destination & Dates</span>
+                      <span className="text-slate-400 uppercase font-bold text-[10px]">Destination &amp; Exact Route</span>
                       <p className="font-bold text-slate-800">{selectedDestination?.name}</p>
+                      {(exactRoute.trim() || (createdBooking?.pricingBreakdown as any)?.exactRoute) && (
+                        <p className="text-teal-700 font-bold text-[11px] mt-0.5">
+                          Route: {exactRoute.trim() || (createdBooking?.pricingBreakdown as any)?.exactRoute}
+                        </p>
+                      )}
                       <p className="text-slate-600 text-[11px] mt-0.5">
                         {formatDate(pickupAt)} ➔ {formatDate(returnAt)} ({durationBadge})
                       </p>
@@ -2538,6 +2579,7 @@ export const BookingWizardPage: React.FC = () => {
               customerName={customerName}
               customerPhone={customerPhone}
               customerFacebook={customerFacebook || (createdBooking?.pricingBreakdown as any)?.customerFacebook}
+              exactRoute={exactRoute || (createdBooking?.pricingBreakdown as any)?.exactRoute}
               onTrackClick={() => navigate(`/track?ref=${createdBooking?.reference}`)}
             />
 

@@ -1911,7 +1911,7 @@ export const AdminDashboardPage: React.FC = () => {
                       </p>
                     )}
                     <p className="text-[11px] text-slate-400 truncate">
-                      {formatDate(b.pickupAt)} · {b.destination?.name || 'Naga City'}
+                      {formatDate(b.pickupAt)} · {b.pricingBreakdown?.exactRoute || b.destination?.name || 'Naga City'}
                     </p>
                   </button>
                 ))}
@@ -1951,7 +1951,14 @@ export const AdminDashboardPage: React.FC = () => {
                           )}
                         </td>
                         <td className="p-3.5 text-slate-300">{formatDate(b.pickupAt)}</td>
-                        <td className="p-3.5 text-slate-300">{b.destination?.name}</td>
+                        <td className="p-3.5 text-slate-300">
+                          <div>{b.destination?.name}</div>
+                          {b.pricingBreakdown?.exactRoute && (
+                            <div className="text-[11px] font-semibold text-teal-300 truncate max-w-[200px]">
+                              📍 {b.pricingBreakdown.exactRoute}
+                            </div>
+                          )}
+                        </td>
                         <td className="p-3.5">
                           <StatusBadge status={b.status} />
                         </td>
@@ -2720,6 +2727,11 @@ export const AdminDashboardPage: React.FC = () => {
                         {reqBookingDetail.pricingBreakdown?.customerFacebook && (
                           <p className="text-xs font-bold text-sky-300 mt-1">
                             💬 FB / Messenger: {reqBookingDetail.pricingBreakdown.customerFacebook}
+                          </p>
+                        )}
+                        {reqBookingDetail.pricingBreakdown?.exactRoute && (
+                          <p className="text-xs font-bold text-teal-300 mt-0.5">
+                            📍 Exact Route: {reqBookingDetail.pricingBreakdown.exactRoute}
                           </p>
                         )}
                       </div>
@@ -4658,6 +4670,11 @@ export const AdminDashboardPage: React.FC = () => {
                   <p className="text-slate-500">
                     Type: <strong>{viewBookingModal.rentalType === 'SELF_DRIVE' ? 'Self-Drive' : 'With Driver'}</strong> • Destination: {viewBookingModal.destination?.name || 'Local'}
                   </p>
+                  {viewBookingModal.pricingBreakdown?.exactRoute && (
+                    <p className="text-teal-700 font-bold">
+                      📍 Exact Route: {viewBookingModal.pricingBreakdown.exactRoute}
+                    </p>
+                  )}
                   {viewBookingModal.deliveryAddress && (
                     <div className="bg-sky-50 border border-sky-200 p-2.5 rounded-xl text-xs space-y-0.5 mt-2">
                       <span className="font-extrabold text-brand-blue uppercase text-[10px] block flex items-center gap-1">

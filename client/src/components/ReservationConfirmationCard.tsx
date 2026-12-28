@@ -31,6 +31,7 @@ interface ReservationConfirmationCardProps {
   customerName?: string;
   customerPhone?: string;
   customerFacebook?: string;
+  exactRoute?: string;
   onTrackClick?: () => void;
 }
 
@@ -46,6 +47,7 @@ export const ReservationConfirmationCard: React.FC<ReservationConfirmationCardPr
   customerName,
   customerPhone,
   customerFacebook,
+  exactRoute,
   onTrackClick,
 }) => {
   const [copied, setCopied] = useState(false);
@@ -242,6 +244,9 @@ export const ReservationConfirmationCard: React.FC<ReservationConfirmationCardPr
           <div className="bg-white/5 p-3 rounded-xl border border-white/5">
             <span className="text-slate-400 block text-[10px] uppercase font-bold">Destination</span>
             <span className="font-bold text-slate-200 block mt-0.5">{destinationName}</span>
+            {exactRoute && (
+              <span className="text-[11px] font-semibold text-teal-300 block mt-0.5">Route: {exactRoute}</span>
+            )}
           </div>
 
           <div className="bg-white/5 p-3 rounded-xl border border-white/5">

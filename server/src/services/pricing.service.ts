@@ -157,16 +157,13 @@ export async function calculateQuote(input: QuoteInput, db: Tx | typeof prisma =
   // --- additional fees ------------------------------------------------------
   const fees: FeeLine[] = [];
   if (input.pickupMethod === 'DELIVERY') {
-    const isAirportDest = destination.slug === 'bicol-intl-airport' || destination.slug === 'naga-airport';
-    const zoneRequired = !isAirportDest && input.rentalType === 'SELF_DRIVE';
-    if (!input.deliveryZoneId) {
-      if (zoneRequired) throw AppError.badRequest('Please select a delivery area');
-    } else {
+    if (input.deliveryZoneId) {
       const zone = await db.additionalFee.findFirst({
         where: { id: input.deliveryZoneId, type: 'DELIVERY', isActive: true, deletedAt: null },
       });
-      if (!zone) throw AppError.badRequest('Invalid delivery area');
-      fees.push({ additionalFeeId: zone.id, type: 'DELIVERY', name: zone.name, amount: Number(zone.amount) });
+      if (zone) {
+        fees.push({ additionalFeeId: zone.id, type: 'DELIVERY', name: zone.name, amount: Number(zone.amount) });
+      }
     }
     if (input.surchargeIds?.length) {
       const sur = await db.additionalFee.findMany({

@@ -143,17 +143,25 @@ export interface CustomerInfo {
   customerEmail: string;
   customerPhone: string;
   customerFacebook?: string | null;
+  exactRoute?: string | null;
   customerAddress: string | null;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
   purpose: string | null;
 }
 
-function pricingData(q: Quote, customerFacebook?: string | null) {
-  const cleanFb = customerFacebook ? cleanWin1252(customerFacebook).trim() : '';
+function pricingData(
+  q: Quote,
+  meta?: { customerFacebook?: string | null; exactRoute?: string | null },
+) {
+  const cleanFb = meta?.customerFacebook ? cleanWin1252(meta.customerFacebook).trim() : '';
+  const cleanRoute = meta?.exactRoute ? cleanWin1252(meta.exactRoute).trim() : '';
   const breakdown: Record<string, unknown> = { ...(q as unknown as Record<string, unknown>) };
   if (cleanFb) {
     breakdown.customerFacebook = cleanFb;
+  }
+  if (cleanRoute) {
+    breakdown.exactRoute = cleanRoute;
   }
   return {
     ratePlan: q.ratePlan,
@@ -252,7 +260,10 @@ export async function createDraft(userId: string, input: DraftInput) {
             purpose: c.purpose ? cleanWin1252(c.purpose) : null,
             pickupMethod: input.pickupMethod ?? 'OFFICE',
             deliveryAddress: (input.pickupMethod ?? 'OFFICE') === 'DELIVERY' && input.deliveryAddress ? cleanWin1252(input.deliveryAddress) : null,
-            ...pricingData(quote, c.customerFacebook ?? null),
+            ...pricingData(quote, {
+              customerFacebook: c.customerFacebook ?? null,
+              exactRoute: c.exactRoute ?? null,
+            }),
           },
         });
         await writeFees(tx, booking.id, quote);
@@ -332,12 +343,16 @@ export async function updateDraft(
             ...(c.emergencyContactName !== undefined && { emergencyContactName: c.emergencyContactName ? cleanWin1252(c.emergencyContactName) : null }),
             ...(c.emergencyContactPhone !== undefined && { emergencyContactPhone: c.emergencyContactPhone ? cleanWin1252(c.emergencyContactPhone) : null }),
             ...(c.purpose !== undefined && { purpose: c.purpose ? cleanWin1252(c.purpose) : null }),
-            ...pricingData(
-              quote,
-              c.customerFacebook !== undefined
-                ? c.customerFacebook
-                : ((b.pricingBreakdown as Record<string, any> | null)?.customerFacebook ?? null),
-            ),
+            ...pricingData(quote, {
+              customerFacebook:
+                c.customerFacebook !== undefined
+                  ? c.customerFacebook
+                  : ((b.pricingBreakdown as Record<string, any> | null)?.customerFacebook ?? null),
+              exactRoute:
+                c.exactRoute !== undefined
+                  ? c.exactRoute
+                  : ((b.pricingBreakdown as Record<string, any> | null)?.exactRoute ?? null),
+            }),
           },
         });
         await writeFees(tx, b.id, quote);
@@ -445,7 +460,11 @@ export async function rescheduleBooking(
           q.reservationFee = Number(b.reservationFee); // reservation fee already agreed
           // Full rental amount payable upon pickup; reservation fee is held as refundable security deposit
           q.balanceDue = q.totalAmount;
-          pricing = pricingData(q, (b.pricingBreakdown as Record<string, any> | null)?.customerFacebook ?? null);
+          const prevBreakdown = (b.pricingBreakdown as Record<string, any> | null) ?? {};
+          pricing = pricingData(q, {
+            customerFacebook: prevBreakdown.customerFacebook ?? null,
+            exactRoute: prevBreakdown.exactRoute ?? null,
+          });
           await writeFees(tx, b.id, q);
         } else if (opts.totalAmount !== undefined && Number.isFinite(opts.totalAmount) && opts.totalAmount >= 0) {
           pricing = {
