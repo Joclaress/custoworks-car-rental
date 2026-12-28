@@ -291,9 +291,15 @@ export const VehicleDetailPage: React.FC = () => {
             <div className="bg-white/10 border border-white/10 rounded-2xl p-4 flex flex-col justify-between hover:bg-white/15 transition-all">
               <div>
                 <span className="text-[10px] font-extrabold text-blue-300 uppercase tracking-wider block">Best for Errands</span>
-                <h4 className="font-bold text-base text-white mt-1">12-Hour Flat Tier</h4>
+                <h4 className="font-bold text-base text-white mt-1">
+                  12-Hour Flat Tier ({activeRentalType === 'WITH_DRIVER' ? 'With Driver' : 'Self-Drive'})
+                </h4>
                 <p className="text-2xl font-black text-white mt-2">
-                  {formatPeso(vehicle.startingRates?.SELF_DRIVE_12 || 1500)}
+                  {formatPeso(
+                    activeRentalType === 'WITH_DRIVER'
+                      ? (vehicle.startingRates as any)?.WITH_DRIVER_12 || vehicle.startingRates?.WITH_DRIVER || 2800
+                      : vehicle.startingRates?.SELF_DRIVE_12 || 1500
+                  )}
                 </p>
                 <p className="text-[11px] text-slate-300 mt-2 leading-relaxed">
                   Ideal for medical checkups, official city errands, airport pick-ups, or same-day local round-trips.
@@ -308,9 +314,16 @@ export const VehicleDetailPage: React.FC = () => {
             <div className="bg-white/10 border border-white/10 rounded-2xl p-4 flex flex-col justify-between hover:bg-white/15 transition-all">
               <div>
                 <span className="text-[10px] font-extrabold text-blue-300 uppercase tracking-wider block">Most Popular</span>
-                <h4 className="font-bold text-base text-white mt-1">24-Hour Whole Day</h4>
+                <h4 className="font-bold text-base text-white mt-1">
+                  24-Hour Whole Day ({activeRentalType === 'WITH_DRIVER' ? 'With Driver' : 'Self-Drive'})
+                </h4>
                 <p className="text-2xl font-black text-white mt-2">
-                  {formatPeso(vehicle.startingRates?.SELF_DRIVE || 2000)} <span className="text-xs font-normal text-slate-300">/day</span>
+                  {formatPeso(
+                    activeRentalType === 'WITH_DRIVER'
+                      ? vehicle.startingRates?.WITH_DRIVER || 3800
+                      : vehicle.startingRates?.SELF_DRIVE || 2000
+                  )}{' '}
+                  <span className="text-xs font-normal text-slate-300">/day</span>
                 </p>
                 <p className="text-[11px] text-slate-300 mt-2 leading-relaxed">
                   Full 24-hour flexibility from pick-up time. Perfect for Albay Mayon sightseeing, CamSur tours, or family trips.

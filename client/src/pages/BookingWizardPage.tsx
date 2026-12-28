@@ -925,6 +925,37 @@ export const BookingWizardPage: React.FC = () => {
   const durationBadge = datesValid ? formatDurationBadge(parsedPickup, parsedReturn) : '1 Day (24h)';
   const daysDifference = datesValid ? Math.max(1, differenceInCalendarDays(parsedReturn, parsedPickup)) : 1;
 
+  const getCardDisplayRate = (v: Vehicle): { amount: number | null; unitLabel: string } => {
+    const want12h = datesValid && exactDurationHours <= 12;
+    const targetDur = want12h ? 'HOURS_12' : 'HOURS_24';
+    const isAirportDest =
+      selectedDestination?.slug === 'bicol-intl-airport' || selectedDestination?.slug === 'naga-airport';
+
+    const matched = rateMatrix.find(
+      (r) =>
+        r.vehicleId === v.id &&
+        r.destinationId === selectedDestinationId &&
+        r.rentalType === selectedRentalType &&
+        r.duration === targetDur &&
+        r.amount != null
+    );
+    if (matched) {
+      return {
+        amount: Number(matched.amount),
+        unitLabel: isAirportDest ? 'flat' : want12h ? '/12h' : '/24h',
+      };
+    }
+
+    // Fallback to startingRates matching the ACTIVE rental type (never Self-Drive when With Driver is chosen!)
+    const sr = v.startingRates as any;
+    if (selectedRentalType === 'WITH_DRIVER') {
+      const amt = want12h ? sr?.WITH_DRIVER_12 ?? sr?.WITH_DRIVER : sr?.WITH_DRIVER ?? sr?.WITH_DRIVER_12;
+      return { amount: amt != null ? Number(amt) : null, unitLabel: want12h ? '/12h' : '/24h' };
+    }
+    const amt = want12h ? sr?.SELF_DRIVE_12 ?? sr?.SELF_DRIVE : sr?.SELF_DRIVE ?? sr?.SELF_DRIVE_12;
+    return { amount: amt != null ? Number(amt) : null, unitLabel: want12h ? '/12h' : '/24h' };
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 py-4 sm:py-8 lg:py-10">
       <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8">
@@ -1469,12 +1500,26 @@ export const BookingWizardPage: React.FC = () => {
                               </p>
                             </div>
 
-                            <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
-                              <span className="text-xs font-extrabold text-brand-navy">
-                                From {formatPeso(v.startingRates?.SELF_DRIVE || v.startingRates?.WITH_DRIVER || 0)} /24h
-                              </span>
+                            <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                              {(() => {
+                                const cardRate = getCardDisplayRate(v);
+                                return (
+                                  <span className="text-xs font-extrabold text-brand-navy">
+                                    {cardRate.amount != null ? (
+                                      <>
+                                        {formatPeso(cardRate.amount)}{' '}
+                                        <span className="text-[10px] font-semibold text-slate-500">
+                                          {cardRate.unitLabel} ({selectedRentalType === 'WITH_DRIVER' ? 'With Driver' : 'Self-Drive'})
+                                        </span>
+                                      </>
+                                    ) : (
+                                      <span className="text-slate-400 font-semibold">Contact for rate</span>
+                                    )}
+                                  </span>
+                                );
+                              })()}
                               {isSelected && isAvail && quote && (
-                                <span className="text-xs font-black text-brand-blue bg-blue-50 px-2 py-0.5 rounded-md">
+                                <span className="text-xs font-black text-brand-blue bg-blue-50 px-2 py-0.5 rounded-md shrink-0">
                                   Total: {formatPeso(quote.totalAmount)}
                                 </span>
                               )}
